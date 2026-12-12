@@ -1,0 +1,42 @@
+---
+title: Core
+icon: Box
+description: Changelog of @wefterjs/core.
+---
+
+Changes to `@wefterjs/core`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [1.0.1] - 2026-12-12
+
+### Added
+
+- Importing `@wefterjs/core` now keeps `--wefter-safe-area-top`, `-right`, `-bottom` and `-left` on `<body>` set to the native insets, in CSS pixels, inside the app. Apps no longer copy a `getSafeArea()` snippet into their entry file.
+
+### Changed
+
+- `package.json` lists `./dist/internal/safe-area-vars.js` in `sideEffects`, so bundlers keep it.
+
+## [1.0.0] - 2026-11-29
+
+First official release. The `@wefter` scope was renamed to `@wefterjs` before it.
+
+### Added
+
+- The native bridge, with permission checks and origin checks for bridge calls.
+- Plugin lifecycle events, permissions and translations.
+- Deep links.
+- Keyboard settings.
+- System bars: `setSystemBars()` and `getSystemBars()`.
+- Safe area: `getSafeArea()` and `onSafeAreaChange()`.
+- Back navigation and gestures.
+- Embedded sites and web windows.
+- Support for the `game` profile.
+- Console, network and uncaught-error reporting to Devtools.
+- Repository and bug-tracker metadata in `package.json`.
+
+### Changed
+
+- Published through a GitHub Actions workflow on Node.js 24.
+
+[1.0.1]: https://github.com/Wefters/Wefter/compare/v1.0.0...v1.0.1
+[1.0.0]: https://github.com/Wefters/Wefter/releases/tag/v1.0.0

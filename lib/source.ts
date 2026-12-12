@@ -1,5 +1,5 @@
 /**
- * Content sources of the three documentation sections, built from the MDX files in `content/`.
+ * Content sources of the four documentation sections, built from the MDX files in `content/`.
  *
  * Every page may set, in its frontmatter:
  * - `icon`: a Lucide icon name (such as `Rocket`), shown in the sidebar and next to the page title.
@@ -58,6 +58,7 @@ const pageWithSidebarTitle: FrontmatterSchema<PageFrontmatter> = {
 const docs = defineDocs({ dir: "content/docs", docs: { schema: pageWithSidebarTitle } });
 const pluginDocs = defineDocs({ dir: "content/plugin", docs: { schema: pageWithSidebarTitle } });
 const cliDocs = defineDocs({ dir: "content/cli", docs: { schema: pageWithSidebarTitle } });
+const changelogDocs = defineDocs({ dir: "content/changelog", docs: { schema: pageWithSidebarTitle } });
 
 /** The Lucide icon component named `name`, if there is one. */
 export function lucideIcon(name: string | undefined) {
@@ -94,6 +95,14 @@ export const docsSource = loader({
 export const pluginSource = loader({
   baseUrl: "/plugin",
   source: pluginDocs.toFumadocsSource(),
+  icon: resolveIcon,
+  plugins: [sidebarTitles],
+});
+
+/** Release history of the Wefter packages, served under `/changelog`. */
+export const changelogSource = loader({
+  baseUrl: "/changelog",
+  source: changelogDocs.toFumadocsSource(),
   icon: resolveIcon,
   plugins: [sidebarTitles],
 });

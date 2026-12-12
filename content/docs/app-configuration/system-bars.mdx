@@ -42,7 +42,7 @@ Outside an app, `setSystemBars()` changes nothing and `getSystemBars()` returns 
 
 ## The safe area
 
-The page has to keep text and buttons clear of the bars, the notch and the home indicator. Use the CSS variables the app sets on `<html>`:
+The page has to keep text and buttons clear of the bars, the notch and the home indicator. Use the CSS variables the app sets:
 
 ```css
 .header {
@@ -53,7 +53,11 @@ The page has to keep text and buttons clear of the bars, the notch and the home 
 }
 ```
 
-`--wefter-safe-area-top`, `-right`, `-bottom` and `-left` are set before the page's own scripts run, and change on rotation and when the bars hide or show. On iOS they are `env(safe-area-inset-*)`; on Android they come from the system, since `env()` isn't reliable for the bars in every Android System WebView version. The fallback keeps the CSS working in a browser.
+`--wefter-safe-area-top`, `-right`, `-bottom` and `-left` hold the native insets in CSS pixels, and change on rotation and when the bars hide or show. On Android the shell sets them on `<html>` before the page's own scripts run, since `env()` isn't reliable for the bars in every Android System WebView version. On iOS, `@wefterjs/core` sets them on `<body>` as soon as it loads, so import it in your app's entry file. The fallback keeps the CSS working in a browser.
+
+<Callout type="warn">
+  Don't pad with `env(safe-area-inset-*)` alone. On iOS the web view hides the safe area from WebKit so the page can draw behind the notch, and `env()` is always `0` there: content would sit under the status bar and the home indicator. Use the `--wefter-safe-area-*` variables, with `env()` only as the fallback.
+</Callout>
 
 In JavaScript, for a canvas game's HUD:
 
@@ -71,4 +75,4 @@ In a browser, `getSafeArea()` reads `env(safe-area-inset-*)` and `onSafeAreaChan
 ## Native Platform Implementation
 
 - **Android**: `SystemUI.kt` hides and shows the bars with `WindowInsetsControllerCompat` (`BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`), again whenever the app returns, since Android shows them after the app leaves the screen. The safe area is the system bars' and display cutout's insets, in CSS pixels. The theme draws into the cutout (`shortEdges`).
-- **iOS**: `ViewController` answers `prefersStatusBarHidden`, `preferredStatusBarStyle` and `prefersHomeIndicatorAutoHidden` from `SystemUI.swift`. Sync writes `UIStatusBarHidden` into `Info.plist` while the bars are hidden.
+- **iOS**: `ViewController` answers `prefersStatusBarHidden`, `preferredStatusBarStyle` and `prefersHomeIndicatorAutoHidden` from `SystemUI.swift`. Sync writes `UIStatusBarHidden` into `Info.plist` while the bars are hidden. The page is drawn edge to edge by `FullBleedWebView`, which reports no safe area to WebKit, with the scroll view's insets and, on iOS 26, its scroll edge effects removed. The safe area is `view.safeAreaInsets`, read by `getSafeArea()`.

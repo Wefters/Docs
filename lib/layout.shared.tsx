@@ -1,7 +1,7 @@
 /** Layout options shared by every section of the site: the logo, the header links and the section tabs. */
 
 import type { BaseLayoutProps, LayoutTab } from "fumadocs-ui/layouts/shared";
-import { BookOpen, Puzzle, Terminal, Package } from "lucide-react";
+import { BookOpen, Puzzle, Terminal, Package, History } from "lucide-react";
 import { HeaderGithubStar } from "@/components/github-star";
 
 /** Discord logo for the header link. */
@@ -21,7 +21,7 @@ function NavTitle() {
   );
 }
 
-/** The three documentation sections shown as tabs in the sidebar. */
+/** The documentation sections shown as tabs in the sidebar. */
 export const rootTabs: LayoutTab[] = [
   {
     icon: <BookOpen className="size-4.5" />,
@@ -40,6 +40,12 @@ export const rootTabs: LayoutTab[] = [
     title: "CLI",
     description: "Every command, every flag, every failure mode, documented",
     url: "/cli",
+  },
+  {
+    icon: <History className="size-4.5" />,
+    title: "Changelog",
+    description: "Release history of Core, the CLI and Devtools",
+    url: "/changelog",
   },
 ];
 
@@ -69,6 +75,13 @@ export function baseOptions(): BaseLayoutProps {
         icon: <Terminal className="size-4" />,
         text: "CLI",
         url: "/cli",
+        on: "nav",
+      },
+      {
+        icon: <History className="size-4" />,
+        text: "Changelog",
+        url: "/changelog",
+        active: "nested-url",
         on: "nav",
       },
       {

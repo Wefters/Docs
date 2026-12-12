@@ -1,0 +1,65 @@
+---
+title: CLI
+icon: Terminal
+description: Changelog of @wefterjs/cli, including the bundled iOS and Android shells.
+---
+
+Changes to `@wefterjs/cli`, including the iOS and Android shell templates it bundles. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [1.0.2] - 2026-12-12
+
+### Fixed
+
+- iOS 26: the web view now draws behind the status bar and notch. Before, a strip in the `launchBackground` colour stayed at the top and `env(safe-area-inset-top)` reported `0`. The shell now uses a `FullBleedWebView` that reports no safe area, and clears scroll view insets, obscured insets and, on iOS 26, the scroll edge effects. Run `wefter sync` to update an existing iOS project.
+
+### Changed
+
+- On iOS, `env(safe-area-inset-*)` is now always `0`. Pad with `var(--wefter-safe-area-*, env(safe-area-inset-*))`. See [System Bars & Safe Area](/docs/app-configuration/system-bars).
+
+## [1.0.1] - 2026-12-06
+
+### Added
+
+- `wefter run` supports physical iOS devices.
+- `--lan` option for the run commands, to connect over the LAN IP for hot reload.
+- More diagnostics for devices.
+
+### Changed
+
+- Better device connectivity in the CLI.
+
+## [1.0.0] - 2026-11-29
+
+First official release.
+
+### Added
+
+- `wefter init`, which scaffolds the project configuration, dependencies and environment variables.
+- `wefter sync`, `build` and `run`, with lifecycle hooks defined as `package.json` scripts.
+- `wefter add`, which looks plugins up in the registry, declares them in the config and installs them with your package manager. Plugins can come from local or remote sources.
+- Plugins can declare several Gradle dependencies and Android manifest entries.
+- Permission validation for the iOS `Info.plist` and an audit of the Android source.
+- Adaptive Android icon generation. The source icon must be at least 1024x1024.
+- Splash screens built from a directory of assets, with a configurable lifecycle and manual dismissal.
+- Launch background colour, keyboard (including the iOS accessory bar), orientation (including landscape), deep link, system bar and game profile settings.
+- iOS signing configuration.
+- A dev server watchdog with automatic reconnection on Android and iOS, and the Devtools dashboard URL printed on launch.
+- Shell template resolution that prefers local directories and supports a bundled copy.
+- Subcommand help rendering.
+- A CI workflow for build, test, lint and format, and publish workflows.
+
+### Changed
+
+- The `@wefter` scope is now `@wefterjs`.
+- The Android shell builds with newer Android Gradle Plugin, Kotlin and Gradle versions and targets SDK 36.
+- The dev server load timeout is longer, and Vite optimisation is set up to avoid cold-start timeouts.
+
+### Fixed
+
+- Built Android apps load the bundled web app, and APKs are named after the app.
+- The Android web app stays loaded through rotation, and early native events are no longer lost.
+- Android's back gesture keeps working with edge protection.
+
+[1.0.2]: https://github.com/Wefters/Wefter/compare/v1.0.1...v1.0.2
+[1.0.1]: https://github.com/Wefters/Wefter/compare/v1.0.0...v1.0.1
+[1.0.0]: https://github.com/Wefters/Wefter/releases/tag/v1.0.0
