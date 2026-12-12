@@ -1,0 +1,139 @@
+---
+title: Compatibility & Naming
+icon: ShieldCheck
+description: Say which Wefter versions and platforms your plugin supports, and name its native code so it can live next to other plugins.
+---
+
+## Overview
+
+An app can use plugins from many authors at once. Every plugin's Kotlin is compiled into one Android package, and every plugin's Swift into one iOS module. `wefter sync` therefore checks, before it changes anything, that:
+
+- each plugin works with the app's Wefter CLI (`manifestVersion`, `wefter`)
+- each plugin's code goes only into the platforms it supports (`platforms`)
+- no two plugins share a bridge name, a native file path, or a top-level type name
+
+```json title="plugin.json"
+{
+  "name": "acme-scanner",
+  "manifestVersion": 1,
+  "wefter": ">=1.0 <2",
+  "platforms": ["android", "ios"]
+}
+```
+
+`wefter create-plugin` writes all three fields for you.
+
+| Property          | Type                            | Default                      | Description                                                                                                                |
+| ----------------- | ------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `manifestVersion` | Integer                         | `1`                          | The `plugin.json` format the plugin is written for. A CLI that doesn't know this format fails sync and asks for an update. |
+| `wefter`          | Semver range                    | None                         | The Wefter CLI versions the plugin works with, such as `">=1.0 <2"`. Sync fails when the app's CLI is outside it.          |
+| `platforms`       | Array of `"android"` \| `"ios"` | Every platform with a folder | The platforms the plugin supports. A source folder not listed here is left out of the app.                                 |
+
+---
+
+## `manifestVersion`
+
+Wefter raises the format version when it adds `plugin.json` fields that an older CLI would ignore without saying anything. Set `manifestVersion` to the version that introduced the newest field you use. An older CLI then stops with:
+
+```text
+Plugin "acme-scanner" uses plugin.json format 2, but this Wefter CLI understands formats up to 1.
+The plugin needs a newer Wefter CLI: update @wefterjs/cli.
+```
+
+Each field's page says which format version it needs. Fields without a note work with format `1`. Format `2` added:
+
+- [`ios.entitlements`](/plugin/ios-entitlements)
+- [`service`, `receiver` and `provider` entries, and `metaData`](/plugin/android-components) in `android.manifestEntries`
+
+Format `3` added:
+
+- [`ios.infoPlist`](/plugin/info-plist-keys)
+- [`android.metaData` and `android.queries`](/plugin/android-meta-data-and-queries)
+- [the `resources/` folder](/plugin/resources), found by folder rather than declared
+
+Format `4` added, all in [`nativeDependencies`](/plugin/native-dependencies):
+
+- `{ "platform": … }` entries (BoMs) in `android.gradle`
+- `android.aars`, `android.repositories` and `ios.xcframeworks`
+
+Format `5` added:
+
+- [`ios.backgroundTasks`](/plugin/background-tasks-and-notifications#5-ios-background-tasks)
+- [app lifecycle hooks](/plugin/app-lifecycle-hooks) in the native source (`onApplicationCreate`, `onTrimMemory`, `onConfigurationChanged` on Android; `appDidFinishLaunching`, `didReceiveRemoteNotification`, `performBackgroundTask`, `handleEventsForBackgroundURLSession` on iOS), found by scanning the source rather than declared
+
+`wefter plugin validate` fails a plugin that uses these with a lower `manifestVersion`, and `wefter create-plugin` starts new plugins at the newest format.
+
+## `wefter`
+
+A [semver range](https://github.com/npm/node-semver#ranges) of the `@wefterjs/cli` versions your plugin works with. Start at the minor version you tested with, and stop before the next major, where the plugin API may change:
+
+```json
+{ "wefter": ">=1.3 <2" }
+```
+
+If the app's CLI is outside the range, `wefter sync` fails, naming the plugin and both versions. A plugin without a range still works, but sync and `wefter plugin validate` warn about it. Pre-release CLIs such as `1.4.0-beta.1` match as if they were `1.4.0`.
+
+## `platforms`
+
+Without `platforms`, a plugin supports each platform it has an `android/` or `ios/` folder for. List them to be explicit, or to keep a folder out of apps while it is unfinished:
+
+```json
+{ "platforms": ["ios"] }
+```
+
+- `wefter plugin validate` fails when a listed platform has no folder, and warns when a folder isn't listed.
+- On a platform the plugin doesn't support, its methods reject with `UNKNOWN_PLUGIN`. `wefter sync` warns the app developer about this.
+
+---
+
+## Bridge names
+
+`name` is how JavaScript finds your plugin, so it must be unique in an app. Two installed plugins with the same `name` fail sync, and the app developer has to drop one of them.
+
+Unprefixed names (`storage`, `camera`) are kept for the official `@wefterjs/*` plugins. Prefix yours with your organisation or product: `acme-storage`, not `storage`. `wefter plugin validate` and `wefter create-plugin` warn when a package outside `@wefterjs` uses an official plugin's name or a name without a prefix.
+
+The native class name follows the bridge name (`acme-storage` → `AcmeStoragePlugin`), so prefixing it also keeps your class apart from other plugins'.
+
+## Native file and type names
+
+Sync copies every plugin's `android/` folder into one folder and moves its Kotlin into the app's package. It copies every `ios/` folder into one folder of the app target. So:
+
+- **Two plugins shipping the same file path** (`android/Utils.kt`) would overwrite each other. Sync fails instead, naming both plugins.
+- **Two plugins declaring the same top-level type** (`object Utils`, `struct Utils`) would stop the app from compiling. Sync fails instead, naming both plugins and the type.
+
+Start every file name and top-level type name with your plugin's class name prefix. That's `name` in PascalCase, so `acme-scanner` gets `AcmeScanner`:
+
+```kotlin title="android/AcmeScannerOverlay.kt"
+class AcmeScannerOverlay { /* … */ }   // not: class Overlay
+private class Helper                     // private types can't clash, any name is fine
+```
+
+Resource names follow the same rule (`acme_scanner_beep.ogg`, `AcmeScannerIcon`): see [Plugin Resources](/plugin/resources). `wefter plugin validate` warns about top-level types without the prefix. Nested types and `private` / `fileprivate` types are never checked, since they can't clash with another plugin's.
+
+<Callout type="warn">
+  Sync can only check plugins against each other, not against your future users' other plugins. A generic name that
+  passes today can clash with a plugin someone installs next to yours tomorrow. Prefix your names.
+</Callout>
+
+---
+
+## `@wefterjs/core` as a peer dependency
+
+The bridge in `@wefterjs/core` must be a single copy shared by the app and every plugin. List it under `peerDependencies`, so the package manager installs the app's copy, plus `devDependencies` for your own builds:
+
+```json title="package.json"
+{
+  "peerDependencies": { "@wefterjs/core": "^1.0.1" },
+  "devDependencies": { "@wefterjs/core": "^1.0.1" }
+}
+```
+
+`wefter plugin validate` warns when `@wefterjs/core` is under `dependencies`.
+
+## Unknown keys
+
+`plugin.json` keys that this Wefter version doesn't know are ignored. Both `wefter plugin validate` and `wefter sync` name them, with a suggestion when one looks like a typo:
+
+```text
+plugin.json key "permisions" is not known to this Wefter CLI and is ignored (did you mean "permissions"?).
+```

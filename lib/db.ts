@@ -16,6 +16,8 @@ export interface PluginItem {
   repositoryUrl?: string;
   npmUrl?: string;
   license?: string;
+  /** The newest Wefter CLI version the plugin was last checked with, such as `1.4.0`. */
+  verifiedWefter?: string;
   descriptionMdx: string;
   createdAt: string;
   updatedAt: string;

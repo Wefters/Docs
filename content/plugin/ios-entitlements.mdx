@@ -1,0 +1,101 @@
+---
+title: iOS Entitlements
+icon: KeyRound
+description: Declare the iOS entitlements a plugin needs, such as aps-environment for push notifications, and how apps override them.
+---
+
+## Overview
+
+Some iOS features only work when the app is signed with an entitlement. Without `aps-environment`, for example, `registerForRemoteNotifications()` always fails and the app never gets an APNs token. Sign in with Apple, App Groups and HealthKit work the same way.
+
+A plugin lists the entitlements it needs in `plugin.json`, and `wefter sync` writes them into the app:
+
+```json title="plugin.json"
+{
+  "name": "acme-push",
+  "manifestVersion": 2,
+  "ios": {
+    "entitlements": {
+      "aps-environment": "development"
+    }
+  }
+}
+```
+
+| Property           | Type                                            | Default | Description                                                 |
+| ------------------ | ----------------------------------------------- | ------- | ----------------------------------------------------------- |
+| `ios.entitlements` | `Record<string, string \| boolean \| string[]>` | `{}`    | Entitlements by key. Needs `"manifestVersion": 2` or later. |
+
+Keys contain only letters, digits, `.` and `-`. A plugin with entitlements must ship an `ios/` folder. `wefter plugin validate` checks both.
+
+---
+
+## What sync writes
+
+For each environment with at least one entitlement, `wefter sync` writes `Entitlements-<env>.entitlements` next to `Info.plist` and points that environment's build settings at it (`CODE_SIGN_ENTITLEMENTS` in `Environment-<env>.xcconfig`):
+
+```xml title=".wefter/native/ios/WefterBridge/Entitlements-production.entitlements"
+<plist version="1.0">
+<dict>
+	<key>aps-environment</key>
+	<string>development</string>
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:shop.example.com</string>
+	</array>
+</dict>
+</plist>
+```
+
+One file holds everything:
+
+1. the app's Universal Links domains, from [`deepLinks`](/docs/app-configuration/deep-links)
+2. plus every plugin's `ios.entitlements`
+3. then the app's own `ios.entitlements` overrides, which win
+
+An environment with no entitlements gets no file and no setting. Removing a plugin and running `wefter sync` again removes its entitlements, and the file too when nothing is left.
+
+---
+
+## When plugins ask for the same key
+
+- **Lists are joined** without duplicates. Two plugins asking for different App Groups both get them, and a plugin's `webcredentials:` domain sits next to the app's `applinks:` domains.
+- **Different single values fail** the sync, naming both plugins:
+
+```text
+iOS entitlements conflict:
+  - "aps-environment": plugin "acme-push" sets "development", but plugin "other-push" sets "production".
+Choose the value in wefter.config.json ("ios": { "entitlements": { … } }), or remove one of the plugins.
+```
+
+## Overriding in the app
+
+The app always wins. In `wefter.config.json`, a value replaces what plugins asked for, and `null` removes the key. An environment's own `ios.entitlements` wins over the top-level one:
+
+```json title="wefter.config.json"
+{
+  "ios": { "entitlements": { "com.apple.developer.healthkit": null } },
+  "environments": {
+    "production": {
+      "appId": "com.example.app",
+      "appName": "Example",
+      "ios": { "entitlements": { "aps-environment": "production" } }
+    }
+  }
+}
+```
+
+---
+
+## Push notifications: `aps-environment`
+
+Declare `"aps-environment": "development"`. When Xcode exports an archive for TestFlight or the App Store, it rewrites the value to `production` itself, so plugins don't need a production value.
+
+The App ID also needs the **Push Notifications** capability. With automatic signing, Xcode turns it on when it sees the entitlement. With manual signing, enable it for the App ID in your Apple Developer account and regenerate the provisioning profile.
+
+<Callout type="warn">
+  Some entitlements need Apple's approval before an app can be signed with them: HealthKit
+  (`com.apple.developer.healthkit`), Family Controls (`com.apple.developer.family-controls`) and CarPlay
+  (`com.apple.developer.carplay-*`). `wefter sync` and `wefter audit` warn when a plugin asks for one. Request it for
+  the App ID in your Apple Developer account first.
+</Callout>

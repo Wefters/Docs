@@ -6,6 +6,50 @@ description: Changelog of @wefterjs/cli, including the bundled iOS and Android s
 
 Changes to `@wefterjs/cli`, including the iOS and Android shell templates it bundles. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.1.0-beta.0] - 2026-12-12
+
+Beta release. Install it with `npm i -D @wefterjs/cli@beta`.
+
+### Added
+
+- `plugin.json` fields `manifestVersion`, `wefter` and `platforms`. `wefter sync` fails when a plugin needs a newer `plugin.json` format or another CLI version, naming the plugin and both versions, and leaves a plugin's code out of platforms it doesn't list. See [Compatibility & Naming](/plugin/compatibility-and-naming).
+- `wefter sync` fails when two plugins share a bridge name, ship the same native file path, or declare the same top-level Kotlin or Swift type. Before, the later plugin's file silently replaced the earlier one's.
+- `wefter sync` and `wefter plugin validate` name `plugin.json` keys they don't know, with a suggestion for likely typos.
+- `wefter plugin validate` warns about a missing `wefter` range, `@wefterjs/core` under `dependencies`, and top-level native types without the plugin's name prefix.
+- `wefter audit` prints each plugin's platforms and `wefter` range, and the compatibility problems sync would report.
+- Plugins can declare iOS entitlements (`ios.entitlements`), such as `aps-environment` for push notifications. `wefter sync` merges them with Universal Links domains into each environment's entitlements file and sets `CODE_SIGN_ENTITLEMENTS` for every environment that has any. Lists are joined; different values from two plugins fail the sync. The app's `ios.entitlements` in `wefter.config.json` (top level or per environment) overrides them, and `null` removes a key. See [iOS Entitlements](/plugin/ios-entitlements).
+- Plugins can declare Android `service`, `receiver` and `provider` components, and `metaData` on any component, in `android.manifestEntries`. Each field is only allowed on its type. `${key}` placeholders work in provider `authorities` and `metaData`. Sync fails when two components share a class name or provider authority. See [Android Components](/plugin/android-components).
+- `wefter plugin validate` warns when a foreground service or a `BOOT_COMPLETED` receiver lacks the permissions it needs.
+- Plugins can add `Info.plist` keys of any type (`ios.infoPlist`), such as `UIBackgroundModes` for silent push or `LSApplicationQueriesSchemes`. Lists and dictionaries from several plugins are combined; different values fail the sync. Keys Wefter writes itself (`CFBundle*`, orientations, usage descriptions, …) are refused. The app's `ios.infoPlist` overrides them, and `null` removes a key. See [Info.plist Keys](/plugin/info-plist-keys).
+- Plugins can add application-level `<meta-data>` (`android.metaData`, with `${key}` from `pluginConfig`) and `<queries>` for Android 11+ package visibility (`android.queries`). Different meta-data values from two plugins fail the sync; the app's `android.metaData` overrides them. See [Android Meta-data and Queries](/plugin/android-meta-data-and-queries).
+- Plugins can ship resources in `resources/android/` (res-style folders) and `resources/ios/` (asset catalogs, sounds, nibs, storyboards). Sync copies them into both projects and fails when two plugins, or a plugin and the shell, provide the same resource. Plugins' `PrivacyInfo.xcprivacy` files are merged into the app's, together with the app's own (`ios.privacyManifest`). See [Plugin Resources](/plugin/resources).
+- `wefter plugin validate` fails resource files the Android build would reject and misplaced privacy manifests, and warns about unprefixed resource names and folders `package.json` `files` leaves out.
+- `wefter audit` prints each plugin's `Info.plist` keys, meta-data, queries, resources and privacy manifest, and reports resource clashes and `Info.plist` conflicts.
+- Gradle platforms (BoMs) in `nativeDependencies.android.gradle` (`{ "platform": "group:artifact:version" }`), with versionless libraries. Several plugins share one platform; two versions of one platform fail the sync, and the app's `android.platformVersions` chooses. See [Native Dependencies](/plugin/native-dependencies).
+- Local prebuilt libraries: `nativeDependencies.android.aars` (copied to `app/libs/plugins/` and linked with `files(…)`) and `nativeDependencies.ios.xcframeworks` (binary targets of the `NativeDependencies` Swift package), each with an optional `sha256` that sync checks. `wefter plugin checksum` prints it.
+- Extra Maven repositories (`nativeDependencies.android.repositories`, `https://` only) written to `settings.gradle.kts`. Logins come from environment variables the app names in `android.repositoryCredentials`.
+- `wefter audit` lists each plugin's platforms, binaries (with sizes) and repositories, and warns about binaries without a checksum and repositories other than Google and Maven Central.
+- App lifecycle hooks: plugins can run code at launch, before any screen (`onApplicationCreate` in the plugin's companion object on Android; `class func appDidFinishLaunching` on iOS), on a silent push (`didReceiveRemoteNotification`), for background URL sessions (`handleEventsForBackgroundURLSession`) and when Android trims memory or changes configuration (`onTrimMemory`, `onConfigurationChanged`). Sync finds them in the plugin's source and calls them in `wefter.config.json` plugin order; a hook that throws is logged with the plugin's name and doesn't stop the others. See [App Lifecycle Hooks](/plugin/app-lifecycle-hooks).
+- iOS background tasks (`ios.backgroundTasks`): sync adds the identifiers to `BGTaskSchedulerPermittedIdentifiers` and registers them at launch with the plugin's `performBackgroundTask`. Two plugins declaring the same identifier fail the sync. See [Background Tasks & Notifications](/plugin/background-tasks-and-notifications#5-ios-background-tasks).
+- `wefter plugin validate` fails Android hooks outside a companion object or with the wrong parameters, and warns about a silent push hook without the `remote-notification` background mode, background tasks without `fetch` or `processing`, and background tasks without a `performBackgroundTask`.
+- `wefter sync` prints the plugins that run code at launch, and `wefter audit` lists each plugin's app hooks and background tasks.
+- `wefter.capabilities.lock.json`: sync records what each plugin asks for (permissions, entitlements, `Info.plist` keys, components, package visibility, repositories, Gradle plugins, binaries, app hooks, background tasks). When an update asks for more, sync stops before changing anything and asks in the terminal, or fails until `--accept-capabilities` is passed (also on `wefter build`). The first sync records everything. See [wefter.capabilities.lock.json](/cli/capability-lock).
+- `wefter search [term]` finds plugins on npm by the `wefter-plugin` keyword, official ones first. `wefter create-plugin` adds the keyword, and `wefter plugin validate` warns third-party packages without it.
+- `wefter plugin validate` and `wefter create-plugin` warn when a plugin outside `@wefterjs` uses an official plugin's bridge name or one without a prefix, and the duplicate bridge name error says how to fix it.
+- `wefter plugin validate` warns when a plugin's source uses deprecated base class members. The stable plugin API and the deprecation policy are documented in [Plugin API Stability](/plugin/plugin-api-stability).
+- `WefterFiles` in the Android shell: plugins share files with other apps through the shell's file provider (`WefterFiles.sharedDir`, `WefterFiles.uriFor`) instead of declaring their own.
+
+### Changed
+
+- `wefter create-plugin` writes `manifestVersion`, a `wefter` range for the current CLI and `platforms`, and lists `@wefterjs/core` as a peer dependency at the current core version (it was `^0.0.1` under `dependencies`).
+- Plugins without a `wefter` range, and plugins that leave out a platform, now get a warning on every sync. Nothing else changes for them.
+- `wefter add` lists a readable plugin's capabilities and asks before adding it; without a terminal it needs `--yes`.
+- The `plugin.json` format is now version 5. Plugins using `ios.backgroundTasks` or app lifecycle hooks must declare `"manifestVersion": 5`; plugins using Gradle platforms, `aars`, `repositories` or `xcframeworks` at least 4; plugins using `ios.infoPlist`, `android.metaData`, `android.queries` or a `resources/` folder at least 3. `wefter create-plugin` starts new plugins at 5 and lists `resources` in `package.json` `files`.
+- The Android shell has an `Application` subclass, `WefterApplication` (`android:name=".WefterApplication"` on `<application>`), and the iOS `AppDelegate` passes silent pushes and background URL session events to `PluginHost`. **Ejected projects** aren't updated by sync: copy `WefterApplication.kt`, `AppDelegate.swift`, `PluginHost.swift` and `WefterPlugin.swift` from the templates and set `android:name` before using plugins with app lifecycle hooks. Sync warns when it can tell they are missing.
+- An Android plugin without `@WefterMethod`s whose class extends `WefterPlugin` is now created with `(context, dispatcher)` and registered like other plugins. Before, it was registered as a `NativeModule` made with no arguments, which didn't compile.
+- Plugins using `ios.entitlements`, the new component types or component `metaData` must declare `"manifestVersion": 2` or later. Existing plugins keep working unchanged.
+- The entitlements setting moved from the deep links block to its own `WEFTER-ENTITLEMENTS` block in `Environment-<env>.xcconfig`. Ejected projects are updated on the next sync.
+
 ## [1.0.3] - 2026-12-12
 
 ### Changed

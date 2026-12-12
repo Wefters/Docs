@@ -1,0 +1,52 @@
+---
+title: Plugin API Stability
+icon: ShieldCheck
+description: Which parts of the native shell plugins may build on, how they follow semver, and how deprecations work.
+---
+
+## Overview
+
+Plugins compile against the shell's native classes. Those classes are a public API: Wefter changes them by [semver](https://semver.org), so a plugin's [`wefter` range](/plugin/compatibility-and-naming#wefter) keeps meaning what it says.
+
+- **Patch and minor versions** don't remove or change anything below. Minor versions may add members.
+- **Breaking changes** to these classes only come with a new major version of the CLI.
+- **Anything not listed** (other shell classes, generated files, `MainActivity`, `ViewController`, `SceneDelegate`) is internal and may change in any release. Don't call it from a plugin.
+
+---
+
+## Android (Kotlin)
+
+| API                    | Stable members                                                                                                                                                                                                                                               |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `WefterPlugin`         | constructor `(context, dispatcher)`, `context`, `dispatcher`, `appActivity`, `resolve`, `reject`, `emit`, `onResume`, `onPause`, `onNewIntent`, `onDestroy`, `launchForResult`, `hasPermission`, `checkPermissions`, `requestPermissions`, `openAppSettings` |
+| Companion object hooks | `onApplicationCreate`, `onTrimMemory`, `onConfigurationChanged` ([App Lifecycle Hooks](/plugin/app-lifecycle-hooks))                                                                                                                                         |
+| Annotations            | `@WefterMethod`, `@WefterHook`                                                                                                                                                                                                                               |
+| `BridgeDispatcher`     | as a value passed to `WefterPlugin`; `emit`                                                                                                                                                                                                                  |
+| Helpers                | `WefterError`, `PermissionState`, `EventInbox.hold`, `WefterText.get`, `WefterFiles`                                                                                                                                                                         |
+
+## iOS (Swift)
+
+| API                | Stable members                                                                                                                                                                              |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `WefterPlugin`     | `init(dispatcher:viewController:)`, `dispatcher`, `viewController`, `resolve`, `reject`, `emit`, `openAppSettings`, the `app…` and `handle…` methods, the notification methods, `holdEvent` |
+| `class func` hooks | `appDidFinishLaunching`, `didReceiveRemoteNotification`, `performBackgroundTask`, `handleEventsForBackgroundURLSession` ([App Lifecycle Hooks](/plugin/app-lifecycle-hooks))                |
+| Markers            | `// @WefterMethod`, `// @WefterHook("name")`                                                                                                                                                |
+| Helpers            | `WefterError`, `PermissionState`, `WefterText.get`, `WefterBridge.plugin(withId:)`                                                                                                          |
+
+---
+
+## Deprecations
+
+A member Wefter means to remove is first marked deprecated (`@Deprecated` in Kotlin, `@available(*, deprecated)` in Swift), with its replacement. It then:
+
+- keeps working for at least one minor version, and is only removed in a major version;
+- makes `wefter plugin validate` warn when your plugin's source uses it, naming the replacement.
+
+Deprecated now:
+
+| Platform | Member                                                               | Use instead                                              |
+| -------- | -------------------------------------------------------------------- | -------------------------------------------------------- |
+| Android  | `WefterPlugin.requestPermission(activity, permission, onResult)`     | `requestPermissions(listOf(permission)) { states -> … }` |
+| Android  | `BridgeDispatcher.requestPermission(activity, permission, onResult)` | `WefterPlugin.requestPermissions`                        |
+
+The CLI changelog lists every deprecation and removal.

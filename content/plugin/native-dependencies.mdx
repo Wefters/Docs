@@ -1,0 +1,184 @@
+---
+title: Native Dependencies
+icon: Package
+description: Gradle platforms (BoMs), local .aar and .xcframework files, and extra Maven repositories in a plugin's nativeDependencies.
+---
+
+## Overview
+
+Most SDKs come from Maven (`nativeDependencies.android.gradle`) or Swift Package Manager (`nativeDependencies.ios.spm`). This page covers what the rest need:
+
+- **Gradle platforms (BoMs)**: one version for a family of libraries, such as Firebase.
+- **Local binaries**: `.aar` and `.xcframework` files shipped inside the plugin, for vendor and regional SDKs that aren't published anywhere.
+- **Extra Maven repositories**: for SDKs hosted outside Google and Maven Central.
+
+```json title="plugin.json"
+{
+  "name": "acme-pay",
+  "manifestVersion": 4,
+  "nativeDependencies": {
+    "android": {
+      "gradle": [{ "platform": "com.google.firebase:firebase-bom:35.1.0" }, "com.google.firebase:firebase-messaging"],
+      "aars": [{ "path": "libs/vendor-sdk-release.aar", "sha256": "f5a74246…" }],
+      "repositories": [{ "url": "https://maven.vendor.example/releases" }]
+    },
+    "ios": {
+      "xcframeworks": [{ "path": "libs/VendorSDK.xcframework", "sha256": "9c1e0d7a…" }]
+    }
+  }
+}
+```
+
+| Property                                  | Type                                    | Default | Description                                       |
+| ----------------------------------------- | --------------------------------------- | ------- | ------------------------------------------------- |
+| `nativeDependencies.android.gradle`       | `Array<string \| { platform: string }>` | `[]`    | Library coordinates, and platforms (BoMs).        |
+| `nativeDependencies.android.aars`         | `Array<string \| { path, sha256? }>`    | `[]`    | `.aar` files inside the plugin package.           |
+| `nativeDependencies.android.repositories` | `Array<{ url }>`                        | `[]`    | Extra Maven repositories, `https://` only.        |
+| `nativeDependencies.ios.xcframeworks`     | `Array<string \| { path, sha256? }>`    | `[]`    | `.xcframework` folders inside the plugin package. |
+
+All four (platforms in `gradle`, not plain coordinates) need `"manifestVersion": 4` or later.
+
+---
+
+## Gradle platforms (BoMs)
+
+A BoM sets the versions of a family of libraries, so they always match. Add it as `{ "platform": "group:artifact:version" }`, and list the libraries without a version:
+
+```json
+"gradle": [{ "platform": "com.google.firebase:firebase-bom:35.1.0" }, "com.google.firebase:firebase-messaging"]
+```
+
+```kotlin title=".wefter/native/android/app/build.gradle.kts"
+// WEFTER-PLUGIN-DEPS-START
+implementation(platform("com.google.firebase:firebase-bom:35.1.0"))
+implementation("com.google.firebase:firebase-messaging")
+// WEFTER-PLUGIN-DEPS-END
+```
+
+- **Several plugins can share one platform.** It is written once.
+- **A library without a version needs a platform** in its group, or a group above it (`androidx.compose:compose-bom` covers `androidx.compose.ui:ui`), declared by any installed plugin. Otherwise sync fails. `wefter plugin validate` warns when the plugin itself declares none.
+- **Two plugins using different versions of one platform fail the sync**, naming both. Picking one silently could break the other plugin at runtime:
+
+```text
+Gradle dependencies can't be merged:
+  - Gradle platform "com.google.firebase:firebase-bom" is used at different versions: plugin "acme-push" uses 35.1.0,
+    plugin "acme-analytics" uses 34.0.0. Choose one in wefter.config.json's "android": { "platformVersions": { … } }.
+```
+
+The app chooses the version, and its choice always wins:
+
+```json title="wefter.config.json"
+{
+  "android": { "platformVersions": { "com.google.firebase:firebase-bom": "35.1.0" } }
+}
+```
+
+---
+
+## Local binaries
+
+Some SDKs ship as a file you download from the vendor. Put it in the plugin package (for example in `libs/`) and list it. Add a `sha256` so a changed file is caught: sync fails when it doesn't match, and `wefter audit` warns about binaries without one. Print the checksum with:
+
+```bash
+wefter plugin checksum libs/vendor-sdk-release.aar
+```
+
+For a file it is the same as `shasum -a 256`. For an `.xcframework` folder, Wefter hashes the list of its files and their checksums, so use `wefter plugin checksum`.
+
+<Callout type="warn">
+  Add the folder (`"libs"`) to `files` in the plugin's `package.json`, or `npm publish` leaves the binaries out. `wefter
+  plugin validate` warns when `files` leaves it out.
+</Callout>
+
+`wefter plugin validate` fails a binary path outside the package, a missing file, the wrong kind (an `.aar` is a file, an `.xcframework` a folder) and a wrong checksum. Two plugins shipping an `.aar` with the same file name, or an `.xcframework` with the same name, fail the sync.
+
+### Android: `.aar`
+
+Sync copies each `.aar` to `app/libs/plugins/<plugin>/` and links it:
+
+```kotlin title=".wefter/native/android/app/build.gradle.kts"
+implementation(files("libs/plugins/acme-pay/vendor-sdk-release.aar"))
+```
+
+<Callout type="info">
+  An `.aar` file carries no dependencies of its own. If the SDK needs other libraries (OkHttp, Gson, …), list them in
+  `gradle` as usual; the vendor's docs say which.
+</Callout>
+
+### iOS: `.xcframework`
+
+Sync copies each `.xcframework` into the generated `NativeDependencies` Swift package, and adds it as a binary target the app links:
+
+```swift title=".wefter/native/ios/NativeDependencies/Package.swift"
+targets: [
+    .target(name: "NativeDependencies", dependencies: [ "VendorSDK" ]),
+    .binaryTarget(name: "VendorSDK", path: "Binaries/acme-pay/VendorSDK.xcframework"),
+]
+```
+
+The target name is the folder name without `.xcframework`, so `import VendorSDK` works in the plugin's Swift code.
+
+#### Turning a `.framework` or a pod into an `.xcframework`
+
+Wefter doesn't support CocoaPods. If a vendor ships only a `.framework` or a pod, build an `.xcframework` once on a Mac and ship that:
+
+```bash
+# Build the framework for devices and for the simulator (from the vendor's project or a pod's Xcode project).
+xcodebuild archive -scheme VendorSDK -destination "generic/platform=iOS" \
+  -archivePath build/ios SKIP_INSTALL=NO BUILD_LIBRARY_FOR_DISTRIBUTION=YES
+xcodebuild archive -scheme VendorSDK -destination "generic/platform=iOS Simulator" \
+  -archivePath build/sim SKIP_INSTALL=NO BUILD_LIBRARY_FOR_DISTRIBUTION=YES
+
+# Combine them.
+xcodebuild -create-xcframework \
+  -framework build/ios.xcarchive/Products/Library/Frameworks/VendorSDK.framework \
+  -framework build/sim.xcarchive/Products/Library/Frameworks/VendorSDK.framework \
+  -output libs/VendorSDK.xcframework
+```
+
+With only a prebuilt device `.framework`, pass that one `-framework`: the app then builds for devices but not the simulator.
+
+---
+
+## Extra Maven repositories
+
+Sync writes plugins' repositories into `settings.gradle.kts`, after Google and Maven Central, each once:
+
+```kotlin title=".wefter/native/android/settings.gradle.kts"
+// WEFTER-MAVEN-REPOSITORIES-START
+maven {
+    url = uri("https://maven.vendor.example/releases")
+}
+// WEFTER-MAVEN-REPOSITORIES-END
+```
+
+Only `https://` URLs are accepted. Every dependency of the app can now come from that repository, so `wefter audit` lists repositories other than Google and Maven Central for you to check.
+
+### Repositories that need a login
+
+`plugin.json` never holds credentials. The app names the environment variables that hold them, by repository URL:
+
+```json title="wefter.config.json"
+{
+  "android": {
+    "repositoryCredentials": {
+      "https://maven.vendor.example/releases": {
+        "usernameEnv": "VENDOR_MAVEN_USER",
+        "passwordEnv": "VENDOR_MAVEN_TOKEN"
+      }
+    }
+  }
+}
+```
+
+```kotlin
+maven {
+    url = uri("https://maven.vendor.example/releases")
+    credentials {
+        username = System.getenv("VENDOR_MAVEN_USER")
+        password = System.getenv("VENDOR_MAVEN_TOKEN")
+    }
+}
+```
+
+Set the variables on your machine and in CI before building.

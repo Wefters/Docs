@@ -30,8 +30,8 @@ When invoked, `wefter create-plugin` executes the following sequence:
 1. **Target Directory Resolution**: Resolves output directory at `<targetDir>/<name>`. Fails if the target folder already exists.
 2. **Directory Structure Creation**: Creates `src/`, `android/`, and `ios/` directories.
 3. **File Generation**:
-   - **`package.json`**: NPM package configuration declaring `@wefterjs/core` dependency.
-   - **`plugin.json`**: Plugin manifest declaring permissions, methods, hooks, and events.
+   - **`package.json`**: NPM package configuration declaring `@wefterjs/core` as a peer dependency (and a dev dependency for local builds). Its `files` list already includes `android`, `ios` and `resources`, so [plugin resources](/plugin/resources) are published once you add them.
+   - **`plugin.json`**: Plugin manifest declaring the format version (`manifestVersion`), the Wefter CLI versions it works with (`wefter`, from this CLI's minor version up to the next major), `platforms`, permissions, methods, hooks, and events. See [Compatibility & Naming](/plugin/compatibility-and-naming).
    - **`src/index.ts`**: TypeScript wrapper file for calling `invokeNative`.
    - **`android/<PluginName>Plugin.kt`**: Android Kotlin plugin class extending `WefterPlugin` with sample `@WefterMethod`.
    - **`ios/<PluginName>Plugin.swift`**: iOS Swift plugin class extending `WefterPlugin` with sample `// @WefterMethod`.

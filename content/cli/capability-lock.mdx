@@ -1,0 +1,63 @@
+---
+title: wefter.capabilities.lock.json
+sidebarTitle: "wefter.capabilities.lock.json"
+icon: ShieldCheck
+description: What each plugin is allowed to do in your app, and how new capabilities from a plugin update are caught before they ship.
+---
+
+## Overview
+
+Plugins run native code in your app, and can ask for permissions, entitlements, extra Maven repositories, prebuilt libraries and code that runs at every launch. `wefter.capabilities.lock.json` records what you accepted for each plugin. Commit it.
+
+When a plugin update asks for something new, `wefter sync` stops before it changes the native projects and lists what's new, the way an app store shows new permissions on an update. You accept it once, and the lockfile records it.
+
+```json title="wefter.capabilities.lock.json"
+{
+  "plugins": {
+    "acme-push": [
+      "Android app hook: onApplicationCreate",
+      "Android permission: android.permission.POST_NOTIFICATIONS",
+      "Android service: .AcmePushMessagingService",
+      "iOS background mode: remote-notification",
+      "iOS entitlement: aps-environment"
+    ],
+    "storage": []
+  }
+}
+```
+
+---
+
+## What counts as a capability
+
+| Capability                                              | From                                                                                       |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `Android permission`, `iOS permission`                  | `permissions` in `plugin.json`                                                             |
+| `iOS entitlement`                                       | [`ios.entitlements`](/plugin/ios-entitlements)                                             |
+| `iOS background mode`, `iOS Info.plist key`             | [`ios.infoPlist`](/plugin/info-plist-keys)                                                 |
+| `Android activity/service/receiver/provider`            | [`android.manifestEntries`](/plugin/android-components), marked `(exported)` when it is    |
+| `Android sees app`, `Android sees apps handling`        | [`android.queries`](/plugin/android-meta-data-and-queries)                                 |
+| `Maven repository`, `Gradle plugin`, `Prebuilt library` | [`nativeDependencies`](/plugin/native-dependencies)                                        |
+| `Android app hook`, `iOS app hook`                      | [app lifecycle hooks](/plugin/app-lifecycle-hooks) in the plugin's source                  |
+| `iOS background task`                                   | [`ios.backgroundTasks`](/plugin/background-tasks-and-notifications#5-ios-background-tasks) |
+
+Versions aren't part of a capability, so an ordinary upgrade that asks for nothing new goes through. Ordinary Gradle and Swift package dependencies aren't listed either; `wefter audit` shows them.
+
+---
+
+## When sync asks
+
+- **No lockfile yet:** the first sync records every plugin's capabilities and says so. Review the file before you commit it.
+- **A plugin asks for something new**, or a plugin isn't in the lockfile: sync stops before changing anything.
+  - In a terminal, it lists the new capabilities and asks you to accept them.
+  - In CI, or without a terminal, it fails with the list. Run `wefter sync --accept-capabilities` (or `wefter build --accept-capabilities`) after reviewing them, and commit the updated lockfile.
+- **A plugin asks for less**, or is removed: the lockfile is updated without asking.
+
+```text
+Error: Plugins ask for capabilities wefter.capabilities.lock.json doesn't list:
+  acme-push:
+    + Android app hook: onApplicationCreate
+Review them, then run `wefter sync --accept-capabilities` to accept them (and commit the lockfile).
+```
+
+[`wefter add`](/cli/add) shows a plugin's capabilities and asks before adding it, when the plugin is already installed or added from a local folder, and records them when you accept.

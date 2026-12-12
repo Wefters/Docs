@@ -1,0 +1,170 @@
+---
+title: App Lifecycle Hooks
+icon: Rocket
+description: Run plugin code at app launch, on a silent push, for background URL sessions and when Android trims memory, before any screen or plugin instance exists.
+---
+
+## Overview
+
+A plugin instance is created with the app's screen and lives as long as it (see [Lifecycle & Events](/plugin/lifecycle-and-events)). That's too late for some native code:
+
+- crash reporters and analytics SDKs must start when the app launches, before the first screen;
+- a silent push or a background task can wake the app with no screen at all;
+- on Android, a push or a `WorkManager` job starts the process without `MainActivity`.
+
+App lifecycle hooks are for that code. They are **static**: `class func` overrides of `WefterPlugin` on iOS, and functions in the plugin class's `companion object` on Android. `wefter sync` finds them in your native source, the same way it finds `@WefterMethod`, and calls them from the shell. There is nothing to declare in `plugin.json` for them, apart from the format version.
+
+```json title="plugin.json"
+{
+  "name": "acme-analytics",
+  "manifestVersion": 5
+}
+```
+
+A plugin with app lifecycle hooks must declare `"manifestVersion": 5` or later: an older shell doesn't have them, so the plugin wouldn't compile there. `wefter plugin validate` checks it.
+
+---
+
+## Android
+
+Declare any of these in your plugin class's `companion object`. `WefterApplication`, the shell's `Application` subclass, calls them.
+
+| Hook                                                                     | When it runs                                                                     |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| `fun onApplicationCreate(app: Application)`                              | Once per process, in `Application.onCreate`, before any screen. Start SDKs here. |
+| `fun onTrimMemory(app: Application, level: Int)`                         | Android asks the app to free memory (`ComponentCallbacks2` levels).              |
+| `fun onConfigurationChanged(app: Application, newConfig: Configuration)` | The device configuration changed (language, dark mode, screen size).             |
+
+```kotlin title="android/AcmeAnalyticsPlugin.kt"
+package dev.wefter.bridge
+
+import android.app.Application
+import android.content.Context
+import org.json.JSONObject
+
+class AcmeAnalyticsPlugin(context: Context, dispatcher: BridgeDispatcher) : WefterPlugin(context, dispatcher) {
+    companion object {
+        fun onApplicationCreate(app: Application) {
+            AcmeAnalytics.start(app)
+        }
+
+        fun onTrimMemory(app: Application, level: Int) {
+            AcmeAnalytics.flush()
+        }
+    }
+
+    @WefterMethod
+    fun track(payload: JSONObject, callback: (Result<Any>) -> Unit) {
+        AcmeAnalytics.track(payload.getString("event"))
+        resolve(callback)
+    }
+}
+```
+
+The first parameter must be an `Application`: a function named `onTrimMemory(level: Int)` in your own `ComponentCallbacks2` isn't a hook. `wefter plugin validate` fails a hook outside a companion object or with the wrong parameters.
+
+A plugin doesn't need any `@WefterMethod` to use hooks. A plugin class that extends `WefterPlugin` is created and registered whether or not it has methods.
+
+**Silent pushes and background work** don't need a Wefter hook on Android. Your plugin's own `FirebaseMessagingService` receives pushes (declare it as a `service` in [`android.manifestEntries`](/plugin/android-components)), and WorkManager workers run from WorkManager, which declares its own components through manifest merging. Both run in a process where `onApplicationCreate` has already run, so an SDK you start there is ready for them. See [Background Tasks & Notifications](/plugin/background-tasks-and-notifications).
+
+---
+
+## iOS
+
+Override any of these `class func`s in your plugin class. `PluginHost` calls them from the `AppDelegate`, through the list of plugin classes `wefter sync` writes into `GeneratedRegistry.swift`.
+
+| Hook                                                                | When it runs                                                                                                                                                      |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `appDidFinishLaunching(options:) throws`                            | Once, in `application(_:didFinishLaunchingWithOptions:)`, before any screen. Start SDKs here.                                                                     |
+| `didReceiveRemoteNotification(_:completion:) throws -> Bool`        | A silent push woke the app, or any push arrived while it runs.                                                                                                    |
+| `performBackgroundTask(_ task: BGTask) throws`                      | iOS started one of the plugin's `ios.backgroundTasks`. See [Background Tasks & Notifications](/plugin/background-tasks-and-notifications#5-ios-background-tasks). |
+| `handleEventsForBackgroundURLSession(_:completion:) throws -> Bool` | Events for a background `URLSession` are waiting.                                                                                                                 |
+
+```swift title="ios/AcmeAnalyticsPlugin.swift"
+import UIKit
+
+final class AcmeAnalyticsPlugin: WefterPlugin {
+    override class func appDidFinishLaunching(options: [UIApplication.LaunchOptionsKey: Any]?) throws {
+        try AcmeAnalytics.start()
+    }
+
+    // @WefterMethod
+    func track(payload: [String: Any], callback: @escaping (Result<Any, Error>) -> Void) throws {
+        AcmeAnalytics.track(payload["event"] as? String ?? "")
+        resolve(callback)
+    }
+}
+```
+
+### Silent pushes
+
+A push with `content-available: 1` wakes the app in the background and calls `didReceiveRemoteNotification` on every plugin. iOS only does that when `UIBackgroundModes` contains `remote-notification`, so add it with [`ios.infoPlist`](/plugin/info-plist-keys); `wefter plugin validate` warns when a plugin overrides the hook without it.
+
+Return `true` when the push is yours, and call `completion` once you're done, within about 30 seconds. Return `false` to leave it to other plugins, without calling `completion`. When every plugin that took the push has called back, the app tells iOS `.newData` if any got new data, otherwise `.failed` if any failed, otherwise `.noData`.
+
+```json title="plugin.json"
+{
+  "manifestVersion": 5,
+  "ios": { "infoPlist": { "UIBackgroundModes": ["remote-notification"] } }
+}
+```
+
+```swift
+override class func didReceiveRemoteNotification(
+    _ userInfo: [AnyHashable: Any],
+    completion: @escaping (UIBackgroundFetchResult) -> Void
+) throws -> Bool {
+    guard userInfo["acme"] != nil else { return false }
+    AcmeInbox.refresh { changed in completion(changed ? .newData : .noData) }
+    return true
+}
+```
+
+### Background URL sessions
+
+When a download in a background `URLSession` finishes while the app is suspended, iOS wakes it and calls `handleEventsForBackgroundURLSession`. Return `true` when the session identifier is yours, recreate that session with the same identifier, and call `completion` from its delegate's `urlSessionDidFinishEvents(forBackgroundURLSession:)`. When no plugin takes the identifier, the app completes it right away.
+
+### Reaching the page
+
+The hooks have no plugin instance, so they can't call `emit`. Use `holdEvent`, which keeps the event until the page listens for it, like `emit(_:_:hold: true)`:
+
+```swift
+Self.holdEvent("acme:inboxChanged", ["count": count])
+```
+
+When the screen exists, `WefterBridge.plugin(withId: "acme-analytics")` returns the plugin instance.
+
+---
+
+## Order and failures
+
+- Hooks run on the main thread, in the order of `plugins` in `wefter.config.json`.
+- **Don't depend on another plugin's hook.** The app decides the order, and another plugin's hook may have failed. If your SDK needs another one started first, start it yourself or document it for app developers.
+- A hook that throws (an `Exception` on Android, a thrown `Error` on iOS) is logged with the plugin's name, and the next plugin's hook still runs. On iOS a throwing `didReceiveRemoteNotification` counts as `.failed`, and a throwing `performBackgroundTask` ends the task as failed.
+- A crash is still a crash: a Kotlin `Error`, a Swift `fatalError` or a force-unwrapped `nil` ends the app, as anywhere else.
+- Keep launch hooks short. The first screen waits for them, and iOS ends an app that takes too long to launch.
+
+```text title="Logcat"
+E Wefter: Plugin "acme-analytics" failed in onApplicationCreate
+E Wefter: java.lang.IllegalStateException: API key missing
+```
+
+```text title="Xcode console"
+[Wefter] Plugin "acme-analytics" failed in appDidFinishLaunching: missingApiKey
+```
+
+---
+
+## What app developers see
+
+Code that runs at every launch affects start-up time and privacy, so app developers should know about it:
+
+- `wefter sync` prints `Run code at app launch: acme-analytics, …`.
+- `wefter audit` lists each plugin's app hooks and background tasks, and the plugins that run code at every launch. See [`wefter audit`](/cli/audit).
+
+<Callout type="warn" title="Ejected projects">
+  `wefter sync` doesn't update the shell files of an [ejected](/cli/eject) project. Projects ejected before app
+  lifecycle hooks need `WefterApplication.kt` (with `android:name=".WefterApplication"` on `<application>`), and the
+  newer `AppDelegate.swift`, `PluginHost.swift` and `WefterPlugin.swift`, copied from the templates. Sync warns when a
+  plugin uses hooks the project can't run.
+</Callout>

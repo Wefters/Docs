@@ -95,6 +95,16 @@ wefter plugin validate ./plugins/secure-storage
 
 ---
 
+## `wefter plugin checksum`
+
+```bash
+wefter plugin checksum libs/vendor-sdk-release.aar
+```
+
+Prints the SHA-256 Wefter checks for a prebuilt `.aar` file or `.xcframework` folder, to put in `"sha256"` in `plugin.json` ([Native Dependencies](/plugin/native-dependencies)). For a file it matches `shasum -a 256`.
+
+---
+
 ## Lifecycle Hooks
 
 `wefter plugin validate` does **not** trigger CLI lifecycle hooks.

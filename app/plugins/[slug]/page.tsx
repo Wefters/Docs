@@ -43,6 +43,12 @@ export default async function PluginDetailPage({ params }: Props) {
     ["Version", <span className="font-mono">{plugin.version}</span>],
     ["License", plugin.license || "MIT"],
     ["Platforms", plugin.platforms.map(platformName).join(", ")],
+    ...(plugin.verifiedWefter
+      ? ([["Verified with", <span className="font-mono">Wefter {plugin.verifiedWefter}</span>]] as [
+          string,
+          React.ReactNode,
+        ][])
+      : []),
     ["Updated", updated],
   ];
 

@@ -71,7 +71,34 @@ subscription.remove();
 
 ---
 
-## 3. Android Background Work (`WorkManager`)
+## 3. Notifications: what `plugin.json` needs
+
+A notification plugin's native SDK needs a few things declared in `plugin.json`, which `wefter sync` writes into the app:
+
+- **iOS push**: the `aps-environment` entitlement. Without it, `registerForRemoteNotifications()` always fails. See [iOS Entitlements](/plugin/ios-entitlements).
+- **Android push (FCM)**: a `service` entry for your `FirebaseMessagingService` subclass, with the `com.google.firebase.MESSAGING_EVENT` intent filter, plus Firebase's Gradle dependency, Google Services Gradle plugin and `google-services.json` in `requiredFiles`.
+- **Android local notifications**: a `receiver` entry for alarms, and one for `android.intent.action.BOOT_COMPLETED` with the `RECEIVE_BOOT_COMPLETED` permission, so scheduled notifications survive a reboot. See [Android Components](/plugin/android-components).
+
+```json title="plugin.json"
+{
+  "manifestVersion": 2,
+  "permissions": { "android": ["android.permission.POST_NOTIFICATIONS"] },
+  "ios": { "entitlements": { "aps-environment": "development" } },
+  "android": {
+    "manifestEntries": [
+      {
+        "type": "service",
+        "name": ".AcmePushMessagingService",
+        "intentFilters": [{ "action": "com.google.firebase.MESSAGING_EVENT" }]
+      }
+    ]
+  }
+}
+```
+
+---
+
+## 4. Android Background Work (`WorkManager`)
 
 Android limits background execution for battery optimization. Use Android `WorkManager` for persistent background tasks:
 
@@ -92,18 +119,82 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : Worker(conte
 
 ---
 
-## 4. iOS Background Execution (`BGTaskScheduler`)
+## 5. iOS Background Tasks
 
-On iOS, register background tasks in `plugin.json`'s `permissions.ios` map and handle `BGTaskScheduler`:
+On iOS, `BGTaskScheduler` runs deferred work (refreshing content, cleaning up a database) when the system chooses: usually while the device charges or the app is in the background. A task identifier must be registered before the app finishes launching, and listed in `BGTaskSchedulerPermittedIdentifiers` in `Info.plist`, or iOS ends the app. Wefter does both for you.
 
-```swift
+### Declare the tasks
+
+List your task identifiers in `ios.backgroundTasks`, and add the background mode they need to `UIBackgroundModes`: `fetch` for `BGAppRefreshTask`, `processing` for `BGProcessingTask`.
+
+```json title="plugin.json"
+{
+  "name": "acme-sync",
+  "manifestVersion": 5,
+  "ios": {
+    "backgroundTasks": ["dev.acme.sync.refresh"],
+    "infoPlist": { "UIBackgroundModes": ["fetch"] }
+  }
+}
+```
+
+| Property              | Type       | Default | Description                                                                                               |
+| --------------------- | ---------- | ------- | --------------------------------------------------------------------------------------------------------- |
+| `ios.backgroundTasks` | `string[]` | `[]`    | `BGTaskScheduler` identifiers, reverse-DNS such as `dev.acme.sync.refresh`. Needs `"manifestVersion": 5`. |
+
+`wefter sync` then:
+
+- adds the identifiers to `BGTaskSchedulerPermittedIdentifiers`, combined with the other plugins' (see [Info.plist Keys](/plugin/info-plist-keys));
+- writes them into `GeneratedRegistry.swift`, and `PluginHost` registers each one at launch with your plugin's `performBackgroundTask`.
+
+Start identifiers with your own reverse domain: two plugins declaring the same identifier fail the sync, naming both. An app can keep a task from being registered by removing it from `BGTaskSchedulerPermittedIdentifiers` with its own `ios.infoPlist` override; sync warns that the task is left out.
+
+### Handle and schedule them
+
+Override `performBackgroundTask`, one of the [app lifecycle hooks](/plugin/app-lifecycle-hooks). It runs on the main queue with no plugin instance and possibly no screen. Set an expiration handler, do the work, call `setTaskCompleted(success:)`, and schedule the next run with `BGTaskScheduler.shared.submit`, for example from a `@WefterMethod` or from `appDidFinishLaunching`:
+
+```swift title="ios/AcmeSyncPlugin.swift"
 import BackgroundTasks
+import UIKit
 
-public class TelemetryPlugin: WefterPlugin {
-    public override fun onAppReady() {
-        BGTaskScheduler.shared.register(forTaskWithIdentifier: "com.mycompany.telemetry.refresh", queue: nil) { task in
-            self.handleAppRefresh(task: task as! BGAppRefreshTask)
-        }
+final class AcmeSyncPlugin: WefterPlugin {
+    static let refreshTask = "dev.acme.sync.refresh"
+
+    override class func appDidFinishLaunching(options: [UIApplication.LaunchOptionsKey: Any]?) throws {
+        try scheduleRefresh()
+    }
+
+    override class func performBackgroundTask(_ task: BGTask) throws {
+        let work = AcmeSync.start { ok in task.setTaskCompleted(success: ok) }
+        task.expirationHandler = { work.cancel() }
+        try? scheduleRefresh()
+    }
+
+    static func scheduleRefresh() throws {
+        let request = BGAppRefreshTaskRequest(identifier: refreshTask)
+        request.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
+        try BGTaskScheduler.shared.submit(request)
     }
 }
 ```
+
+`task.identifier` says which task started, when the plugin declares several. If your plugin declares tasks but doesn't override `performBackgroundTask`, each task ends as failed as soon as it starts; `wefter plugin validate` warns about that, and about tasks without the `fetch` or `processing` mode.
+
+### Test a task
+
+iOS decides when a task runs, so trigger it from the debugger while testing on a device:
+
+1. Run the app from Xcode, call your code that submits the request, then pause the app (Debug → Pause).
+2. In the debugger console, run:
+
+   ```text
+   e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateLaunchForTaskWithIdentifier:@"dev.acme.sync.refresh"]
+   ```
+
+3. Resume the app. `performBackgroundTask` runs.
+
+To test expiration, use `_simulateExpirationForTaskWithIdentifier:` the same way. Both only work in a debug session on a device.
+
+### Silent pushes
+
+A push with `content-available: 1` wakes the app in the background. Override `didReceiveRemoteNotification` and add `remote-notification` to `UIBackgroundModes`. See [Silent pushes](/plugin/app-lifecycle-hooks#silent-pushes).

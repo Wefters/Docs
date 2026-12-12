@@ -35,6 +35,8 @@ When invoked, `wefter add` executes the following sequence:
 6. **`wefter.config.json` Update**: Appends the plugin package name to the `plugins` array.
 7. **Install Hint**: Detects which package manager you are using from your lockfile and prints the exact command to run.
 
+**Capabilities**: when the plugin can be read already (added from a local folder, or installed in `node_modules`), `wefter add` first lists what it asks for (permissions, entitlements, repositories, binaries, launch hooks, …) and asks you to confirm. Accepted capabilities are recorded in [`wefter.capabilities.lock.json`](/cli/capability-lock). Without a terminal (CI), pass `--yes` to accept them. A plugin that isn't installed yet is listed by `wefter sync` instead, which asks the same question.
+
 <Callout type="info">
   **No install is run.** `wefter add` never calls `npm install`, `pnpm add`, `yarn add`, or `bun add`. The actual
   installation is left entirely to you, so your lockfile and workspace policies are never bypassed.
@@ -74,7 +76,9 @@ The hint is informational only — nothing is executed automatically.
 
 ### Options (Flags)
 
-`wefter add` does not accept flags.
+| Flag          | Type    | Description                                                                  | Default |
+| ------------- | ------- | ---------------------------------------------------------------------------- | ------- |
+| `-y`, `--yes` | Boolean | Accepts the plugin's capabilities without asking. Needed without a terminal. | `false` |
 
 ---
 
@@ -142,9 +146,10 @@ wefter sync
 
 ## Failure Modes & Error Resolution
 
-| Error Message                                         | Root Cause                                                | Actionable Resolution                                                     |
-| ----------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `"<spec>" doesn't look like a valid npm package name` | Specifier format is invalid.                              | Pass a valid npm package name or `package@version`.                       |
-| `<plugin> is already declared in wefter.config.json`  | Plugin name is already in `plugins` array.                | No action required (or run `wefter sync` to refresh native dependencies). |
-| `Package "<spec>" was not found on the npm registry`  | Package does not exist or is not yet published.           | Check the package name spelling or publish the package first.             |
-| `npm registry returned HTTP <N> for "<spec>"`         | Registry returned an unexpected error (auth, rate-limit). | Check network access, npm auth tokens, or private registry configuration. |
+| Error Message                                           | Root Cause                                                                  | Actionable Resolution                                                     |
+| ------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `<plugin> asks for capabilities that need your consent` | A readable plugin asks for capabilities and there is no terminal to ask in. | Review them with `wefter add` in a terminal, or pass `--yes`.             |
+| `"<spec>" doesn't look like a valid npm package name`   | Specifier format is invalid.                                                | Pass a valid npm package name or `package@version`.                       |
+| `<plugin> is already declared in wefter.config.json`    | Plugin name is already in `plugins` array.                                  | No action required (or run `wefter sync` to refresh native dependencies). |
+| `Package "<spec>" was not found on the npm registry`    | Package does not exist or is not yet published.                             | Check the package name spelling or publish the package first.             |
+| `npm registry returned HTTP <N> for "<spec>"`           | Registry returned an unexpected error (auth, rate-limit).                   | Check network access, npm auth tokens, or private registry configuration. |

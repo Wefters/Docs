@@ -1,0 +1,102 @@
+---
+title: Android Meta-data and Queries
+icon: FileCode
+description: Add application-level <meta-data> (such as an SDK's API key) and <queries> for Android 11+ package visibility from a plugin.
+---
+
+## Overview
+
+Two more parts of `AndroidManifest.xml` that plugins often need:
+
+- **`android.metaData`**: `<meta-data>` inside `<application>`, which SDKs read at startup. Examples are Firebase's default notification icon and the Google Maps API key.
+- **`android.queries`**: the other apps a plugin needs to see. Since Android 11, `PackageManager` and `resolveActivity` hide installed apps unless the manifest names them.
+
+```json title="plugin.json"
+{
+  "name": "acme-push",
+  "manifestVersion": 3,
+  "android": {
+    "metaData": [
+      { "name": "com.google.firebase.messaging.default_notification_icon", "resource": "@drawable/acme_push_ic_stat" },
+      { "name": "com.google.android.geo.API_KEY", "value": "${mapsApiKey}" }
+    ],
+    "queries": {
+      "packages": ["com.example.wallet"],
+      "intents": [{ "action": "android.intent.action.VIEW", "data": { "scheme": "https" } }]
+    }
+  }
+}
+```
+
+| Property                   | Type                                    | Default | Description                                                                            |
+| -------------------------- | --------------------------------------- | ------- | -------------------------------------------------------------------------------------- |
+| `android.metaData`         | `Array<{ name, value?, resource? }>`    | `[]`    | `<meta-data>` elements. Each has a `value` or a `resource`, not both.                  |
+| `android.queries.packages` | `string[]`                              | `[]`    | Package names of apps to see, such as `com.example.wallet`.                            |
+| `android.queries.intents`  | `Array<{ action, categories?, data? }>` | `[]`    | Intents whose handlers to see. `data` takes the same attributes as an intent filter's. |
+
+Both need `"manifestVersion": 3` or later, and an `android/` folder. Component-level `metaData` (inside a service or provider) is described in [Android Components](/plugin/android-components).
+
+---
+
+## Secrets come from the app
+
+`value`, `resource` and intent `data` may contain `${key}` placeholders, filled from `pluginConfig` in the app's `wefter.config.json`. The plugin never ships the key itself:
+
+```json title="wefter.config.json"
+{
+  "pluginConfig": { "mapsApiKey": "AIza…" }
+}
+```
+
+A missing key fails the sync with the exact key to add, and `wefter audit` lists keys that are not set yet. `${applicationId}` is left for Gradle, which fills it with each environment's app id.
+
+---
+
+## What sync writes
+
+`<meta-data>` goes between the `WEFTER-METADATA` markers inside `<application>`, sorted by name. All plugins' queries become one `<queries>` element between the `WEFTER-QUERIES` markers:
+
+```xml title=".wefter/native/android/app/src/main/AndroidManifest.xml"
+<!-- WEFTER-QUERIES-START -->
+<queries>
+    <package android:name="com.example.wallet" />
+    <intent>
+        <action android:name="android.intent.action.VIEW" />
+        <data android:scheme="https" />
+    </intent>
+</queries>
+<!-- WEFTER-QUERIES-END -->
+
+<application …>
+    <!-- WEFTER-METADATA-START -->
+    <meta-data android:name="com.google.android.geo.API_KEY" android:value="AIza…" />
+    <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/acme_push_ic_stat" />
+    <!-- WEFTER-METADATA-END -->
+</application>
+```
+
+Package names and intents are combined across plugins without duplicates. Removing a plugin and running `wefter sync` again removes what it added.
+
+## When plugins declare the same meta-data
+
+Two plugins may declare the same name with the same value. Different values fail the sync, naming both plugins:
+
+```text
+Android meta-data conflict:
+  - "com.google.firebase.messaging.default_notification_icon": "acme-push" and "other-push" give it different values.
+```
+
+## Overriding in the app
+
+The app always wins. In `wefter.config.json`, `android.metaData` replaces a plugin's value (and settles a conflict) or adds one; `null` leaves it out:
+
+```json title="wefter.config.json"
+{
+  "android": {
+    "metaData": {
+      "com.google.firebase.messaging.default_notification_icon": { "resource": "@drawable/app_ic_notify" },
+      "com.example.sdk.DEBUG": null
+    }
+  }
+}
+```

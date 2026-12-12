@@ -41,6 +41,8 @@ When `wefter plugin validate` runs against your plugin directory, it enforces fi
 4. **Signature Audit**: Audits `@WefterMethod` and `@WefterHook` parameter signatures in Kotlin and Swift files.
 5. **Method Agreement**: Confirms methods listed in `plugin.json`'s `methods` array match `@WefterMethod` declarations in native source code.
 
+It also fails a `manifestVersion` newer than the CLI understands, an invalid `wefter` range, and a `platforms` entry without a source folder. It also fails `ios.infoPlist`, `android.metaData` or `android.queries` for a platform the plugin doesn't ship, files in `resources/android/` that the Android build would reject, a privacy manifest that isn't a plist or sits in `ios/` ([Plugin Resources](/plugin/resources)), and prebuilt `.aar` / `.xcframework` files that are missing, outside the package or don't match their `sha256` ([Native Dependencies](/plugin/native-dependencies)). It warns, without failing, about unknown `plugin.json` keys, a missing `wefter` range, `@wefterjs/core` under `dependencies`, folders that `package.json` `files` leaves out (including the folders your binaries are in), versionless Gradle libraries with no platform in the plugin, a `resources/` folder for a platform the plugin doesn't support, and top-level native types and resources without your plugin's name prefix. See [Compatibility & Naming](/plugin/compatibility-and-naming).
+
 ---
 
 ## Validating Standalone
@@ -66,20 +68,30 @@ Once your plugin passes validation, prepare it for publishing to npm:
 
 ### 1. Configure `package.json`
 
-Ensure your package exports compiled JS files (`dist/`) and includes `plugin.json`, `android/`, and `ios/` folders in the published package:
+Ensure your package exports compiled JS files (`dist/`) and includes `plugin.json` and the `android/`, `ios/` and `resources/` folders in the published package:
 
 ```json
 {
   "name": "@myorg/scanner-plugin",
   "version": "1.0.0",
+  "keywords": ["wefter-plugin"],
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
-  "files": ["dist", "plugin.json", "android", "ios", "README.md"],
-  "dependencies": {
-    "@wefterjs/core": "^0.0.1"
+  "files": ["dist", "plugin.json", "android", "ios", "resources", "README.md"],
+  "peerDependencies": {
+    "@wefterjs/core": "^1.0.1"
+  },
+  "devDependencies": {
+    "@wefterjs/core": "^1.0.1"
   }
 }
 ```
+
+List `@wefterjs/core` as a peer dependency, so the app and every plugin share one copy of the bridge. See [Compatibility & Naming](/plugin/compatibility-and-naming).
+
+Add the `wefter-plugin` keyword, so [`wefter search`](/cli/search) finds your plugin. To be listed in the [plugin gallery](/plugins), submit it there; reviewed entries show the Wefter version the plugin was last checked with (`verifiedWefter` in the gallery's `data/plugins.json`).
+
+Apps record what your plugin asks for in [`wefter.capabilities.lock.json`](/cli/capability-lock). A release that adds a permission, entitlement, repository, binary or launch hook makes every app's next sync stop until its developer accepts it: say so in your release notes.
 
 ### 2. Build TypeScript Source
 

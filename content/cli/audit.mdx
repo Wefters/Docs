@@ -30,12 +30,13 @@ It performs zero filesystem writes: it does not update `wefter.lock.json`, modif
 When invoked, `wefter audit` performs the following analysis:
 
 1. **Loads Project Configuration**: Loads and validates `wefter.config.json` in `projectDir`.
-2. **Resolves Plugins**: Resolves each plugin in `config.plugins` from `node_modules`. Reports uninstalled declared plugins.
-3. **Audits Permissions & Sensitive APIs**: Scans Kotlin sources for sensitive Android API usage (`CameraX`, `LocationManager`) and flags code using sensitive APIs without declared permissions.
-4. **Inspects Exported Components**: Scans manifest entries for components with `exported: true` (components reachable from outside the app via deep links or IPC).
-5. **Checks Gradle Version Conflicts**: Identifies major-version conflicts across plugin Gradle dependencies (e.g. `camera-core` version mismatch).
-6. **Validates Configuration Placeholders**: Identifies `${placeholder}` variables in manifest templates that are missing matching keys in `config.pluginConfig`.
-7. **Detects Lockfile Drift**: Compares installed plugin package versions against entries in `wefter.lock.json`.
+2. **Resolves Plugins**: Resolves each plugin in `config.plugins` from `node_modules`. Reports uninstalled declared plugins, and prints each plugin's platforms, `wefter` range, Android components, meta-data and queries, iOS entitlements and `Info.plist` keys, its resources and whether it ships a privacy manifest. Lists each plugin's Gradle platforms, prebuilt binaries with their size and whether a checksum is checked, and Maven repositories. Reports resource and binary clashes, Gradle platform conflicts and `Info.plist` conflicts that would fail the sync, and warns about binaries without a `sha256` and repositories other than Google and Maven Central. Warns about entitlements Apple must approve first (HealthKit, Family Controls, CarPlay). Lists each plugin's [app lifecycle hooks](/plugin/app-lifecycle-hooks) and iOS background tasks, then the plugins that run their own code at every app launch, before the first screen. Two plugins declaring the same background task count as a problem that would fail the sync.
+3. **Checks Compatibility**: Reports what would make `wefter sync` fail (a plugin needing another CLI version, a shared bridge name, clashing native files or types), and warns about plugins without a `wefter` range, plugins that leave out a platform, and unknown `plugin.json` keys.
+4. **Audits Permissions & Sensitive APIs**: Scans Kotlin sources for sensitive Android API usage (`CameraX`, `LocationManager`) and flags code using sensitive APIs without declared permissions.
+5. **Inspects Exported Components**: Scans manifest entries for components with `exported: true` (components reachable from outside the app via deep links or IPC).
+6. **Checks Gradle Version Conflicts**: Identifies major-version conflicts across plugin Gradle dependencies (e.g. `camera-core` version mismatch).
+7. **Validates Configuration Placeholders**: Identifies `${placeholder}` variables in manifest templates that are missing matching keys in `config.pluginConfig`.
+8. **Detects Lockfile Drift**: Compares installed plugin package versions against entries in `wefter.lock.json`.
 
 ---
 
@@ -76,6 +77,12 @@ Plugins (2):
   @wefterjs/storage — permissions: none
   @wefterjs/camera — permissions: android.permission.CAMERA, gradle: androidx.camera:camera-camera2:1.3.0
     component: activity .CameraActivity (exported)
+  acme-sync (android, ios; wefter >=1.4 <2) — permissions: none
+    Info.plist: UIBackgroundModes = ["fetch"]
+    Android app hooks: onApplicationCreate
+    iOS app hooks: appDidFinishLaunching, performBackgroundTask
+    iOS background task: dev.acme.sync.refresh
+Run code at every app launch, before the first screen: acme-sync
 
 Exported components (reachable from outside the app):
   - @wefterjs/camera: activity .CameraActivity

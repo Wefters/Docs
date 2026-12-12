@@ -55,7 +55,7 @@ When [`wefter sync`](/cli/sync) runs, it executes a 5-step native weaving pipeli
   </Step>
 </Steps>
 
-1. **Resolution**: Resolves plugin directories from `pluginsDir` (defaults to `node_modules`).
+1. **Resolution**: Resolves plugin directories from `pluginsDir` (defaults to `node_modules`), checks each plugin works with this CLI (`manifestVersion`, `wefter`), and checks that plugins don't clash with each other (bridge names, native file paths, top-level types). See [Compatibility & Naming](/plugin/compatibility-and-naming).
 2. **Lockfile Audit**: Cross-checks resolved plugin version and file hashes against `wefter.lock.json`.
 3. **Signature Audit**: Audits Kotlin (`@WefterMethod`) and Swift (`// @WefterMethod`) method signatures against method declarations in `plugin.json`.
 4. **Native Manifest & Dependency Merging**:

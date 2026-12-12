@@ -1,0 +1,107 @@
+---
+title: Android Components
+icon: Boxes
+description: Declare the activities, services, broadcast receivers and content providers a plugin's Android code needs.
+---
+
+## Overview
+
+Sync copies a plugin's Kotlin into the app module, so Android only knows about its components if they are in the app's `AndroidManifest.xml`. A plugin lists them in `android.manifestEntries`, and `wefter sync` writes them between the `WEFTER-COMPONENTS` markers:
+
+| `type`     | For                                                                     | Needs `manifestVersion` |
+| ---------- | ----------------------------------------------------------------------- | ----------------------- |
+| `activity` | A screen, such as one that receives an OAuth redirect                   | 1                       |
+| `service`  | Background work, such as Firebase's `FirebaseMessagingService` for push | 2                       |
+| `receiver` | A `BroadcastReceiver`, such as for alarms or `BOOT_COMPLETED`           | 2                       |
+| `provider` | A `ContentProvider`, such as a `FileProvider`                           | 2                       |
+
+```json title="plugin.json"
+{
+  "name": "acme-push",
+  "manifestVersion": 2,
+  "permissions": { "android": ["android.permission.RECEIVE_BOOT_COMPLETED"] },
+  "android": {
+    "manifestEntries": [
+      {
+        "type": "service",
+        "name": ".AcmePushMessagingService",
+        "intentFilters": [{ "action": "com.google.firebase.MESSAGING_EVENT" }]
+      },
+      {
+        "type": "receiver",
+        "name": ".AcmePushBootReceiver",
+        "exported": true,
+        "intentFilters": [{ "action": "android.intent.action.BOOT_COMPLETED" }]
+      }
+    ]
+  }
+}
+```
+
+becomes:
+
+```xml title="AndroidManifest.xml"
+<service
+    android:name=".AcmePushMessagingService"
+    android:exported="false">
+    <intent-filter>
+        <action android:name="com.google.firebase.MESSAGING_EVENT" />
+    </intent-filter>
+</service>
+<receiver
+    android:name=".AcmePushBootReceiver"
+    android:exported="true">
+    <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+    </intent-filter>
+</receiver>
+```
+
+---
+
+## Fields
+
+| Property                | Allowed on | Description                                                                                                |
+| ----------------------- | ---------- | ---------------------------------------------------------------------------------------------------------- |
+| `type`                  | all        | `activity`, `service`, `receiver` or `provider`.                                                           |
+| `name`                  | all        | `.ClassName`, a class in the plugin's `android/` folder. A provider may also name a library class in full. |
+| `exported`              | all        | Whether other apps may start it. Default `false`. `wefter audit` lists exported components.                |
+| `intentFilters`         | all        | `action`, `categories` and `data`, as for activities.                                                      |
+| `metaData`              | all        | `<meta-data>` elements: `name` plus exactly one of `value` or `resource`. Needs `manifestVersion` 2.       |
+| `launchMode`            | `activity` | `standard`, `singleTop`, `singleTask` or `singleInstance`.                                                 |
+| `foregroundServiceType` | `service`  | Such as `dataSync`, or several joined with `\|`: `dataSync\|mediaPlayback`.                                |
+| `authorities`           | `provider` | Required. Use `${applicationId}` so each environment gets its own: `${applicationId}.acme.files`.          |
+| `grantUriPermissions`   | `provider` | Whether the provider can grant other apps access to single files.                                          |
+
+A field on the wrong type fails `wefter plugin validate`. So do a `.ClassName` that isn't declared in the plugin's `android/` source, an unknown foreground service type, and `metaData` with both or neither of `value` and `resource`.
+
+`${key}` placeholders in intent filter `data`, `authorities` and `metaData` are filled from [`pluginConfig`](/docs/app-configuration/plugins) in the app's `wefter.config.json`, so secrets like API keys come from the app, not the plugin. `${applicationId}` is left for Gradle.
+
+## Permissions components need
+
+`wefter plugin validate` warns when a component needs a permission the plugin doesn't list in `permissions.android`:
+
+- a service with `foregroundServiceType` needs `android.permission.FOREGROUND_SERVICE`, plus `FOREGROUND_SERVICE_<TYPE>` for each type since Android 14 (`FOREGROUND_SERVICE_DATA_SYNC` for `dataSync`; `shortService` needs none)
+- a receiver for `android.intent.action.BOOT_COMPLETED` needs `android.permission.RECEIVE_BOOT_COMPLETED`
+
+## Clashes
+
+Each component class and provider authority can be declared once in an app. `wefter sync` fails, naming both plugins, when two plugins declare the same one, or when a plugin declares one the shell already has (`.MainActivity`, `.WefterFileProvider` and its authority `${applicationId}.wefter.files`).
+
+---
+
+## Sharing files: use `WefterFiles`
+
+Plugins that hand a file to another app (a share sheet, a camera app, a PDF viewer) don't need a provider of their own. The shell's `WefterFileProvider` serves the `wefter-shared` folder in the app's cache:
+
+```kotlin
+val file = File(WefterFiles.sharedDir(context), "receipt.pdf")
+file.writeBytes(bytes)
+val uri = WefterFiles.uriFor(context, file)
+
+val intent = Intent(Intent.ACTION_VIEW)
+    .setDataAndType(uri, "application/pdf")
+    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+```
+
+`uriFor` throws for files outside `sharedDir`. Android may clear the cache when space runs low, so write the file just before sharing it. Declare a `provider` of your own only when an SDK ships one.

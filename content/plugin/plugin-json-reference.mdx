@@ -15,24 +15,47 @@ It defines native permissions, Gradle/SPM package dependencies, ProGuard rules, 
 
 ## Schema Reference Table
 
-| Field Name                                 | Type                     | Required / Optional | Default Value | Description                                                                                                  |
-| ------------------------------------------ | ------------------------ | ------------------- | ------------- | ------------------------------------------------------------------------------------------------------------ |
-| `name`                                     | String                   | **Required**        | None          | Unique plugin package identifier (matches `wefter.config.json`'s `plugins` array).                           |
-| `permissions.android`                      | Array of Strings         | Optional            | `[]`          | List of Android manifest permission constants (`android.permission.CAMERA`).                                 |
-| `permissions.ios`                          | `Record<string, string>` | Optional            | `{}`          | Key-value pairs mapping iOS `Info.plist` usage keys to user prompt description strings.                      |
-| `nativeDependencies.android.gradle`        | Array of Strings         | Optional            | `[]`          | Maven Gradle dependency coordinates (`group:artifact:version`).                                              |
-| `nativeDependencies.android.proguardRules` | String                   | Optional            | None          | Raw ProGuard rules text merged into `proguard-rules.pro`.                                                    |
-| `nativeDependencies.android.gradlePlugins` | Array of Objects         | Optional            | `[]`          | Gradle plugins (`id`, `version`) declared in the root build and applied to the app, such as Google Services. |
-| `nativeDependencies.ios.spm`               | Array of Objects         | Optional            | `[]`          | Swift Package Manager dependencies (`url`, `from`, `product`).                                               |
-| `requiredFiles`                            | Object                   | Optional            | `{}`          | Files the app must list in `nativeFiles`, by name: `{ "android": [...], "ios": [...] }`.                     |
-| `android.manifestEntries`                  | Array of Objects         | Optional            | `[]`          | Android manifest component entries (Activities and Intent Filters).                                          |
-| `methods`                                  | Array of Strings         | Optional            | `[]`          | List of `@WefterMethod` function names implemented by native source files.                                   |
-| `hooks`                                    | Array of Strings         | Optional            | `[]`          | List of `@WefterHook` signal names implemented by native source files.                                       |
-| `events`                                   | Array of Strings         | Optional            | `[]`          | List of event names emitted by native plugin code (`emit`).                                                  |
+| Field Name                                 | Type                     | Required / Optional | Default Value                | Description                                                                                                                                                                                                  |
+| ------------------------------------------ | ------------------------ | ------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`                                     | String                   | **Required**        | None                         | Unique plugin package identifier (matches `wefter.config.json`'s `plugins` array).                                                                                                                           |
+| `manifestVersion`                          | Integer                  | Optional            | `1`                          | The `plugin.json` format the plugin is written for. See [Compatibility & Naming](/plugin/compatibility-and-naming).                                                                                          |
+| `wefter`                                   | Semver range             | Optional            | None                         | Wefter CLI versions the plugin works with, such as `">=1.0 <2"`. Sync fails outside it.                                                                                                                      |
+| `platforms`                                | Array of Strings         | Optional            | Every platform with a folder | `"android"` and/or `"ios"`: the platforms the plugin supports.                                                                                                                                               |
+| `permissions.android`                      | Array of Strings         | Optional            | `[]`                         | List of Android manifest permission constants (`android.permission.CAMERA`).                                                                                                                                 |
+| `permissions.ios`                          | `Record<string, string>` | Optional            | `{}`                         | Key-value pairs mapping iOS `Info.plist` usage keys to user prompt description strings.                                                                                                                      |
+| `nativeDependencies.android.gradle`        | Array                    | Optional            | `[]`                         | Gradle coordinates (`group:artifact:version`, or `group:artifact` with a platform) and `{ "platform": … }` BoMs. Platforms need `manifestVersion` 4. See [Native Dependencies](/plugin/native-dependencies). |
+| `nativeDependencies.android.aars`          | Array                    | Optional            | `[]`                         | Local `.aar` files (`path`, optional `sha256`). Needs `manifestVersion` 4. See [Native Dependencies](/plugin/native-dependencies).                                                                           |
+| `nativeDependencies.android.repositories`  | Array of Objects         | Optional            | `[]`                         | Extra `https://` Maven repositories (`url`). Needs `manifestVersion` 4. See [Native Dependencies](/plugin/native-dependencies).                                                                              |
+| `nativeDependencies.android.proguardRules` | String                   | Optional            | None                         | Raw ProGuard rules text merged into `proguard-rules.pro`.                                                                                                                                                    |
+| `nativeDependencies.android.gradlePlugins` | Array of Objects         | Optional            | `[]`                         | Gradle plugins (`id`, `version`) declared in the root build and applied to the app, such as Google Services.                                                                                                 |
+| `nativeDependencies.ios.spm`               | Array of Objects         | Optional            | `[]`                         | Swift Package Manager dependencies (`url`, `from`, `product`).                                                                                                                                               |
+| `nativeDependencies.ios.xcframeworks`      | Array                    | Optional            | `[]`                         | Local `.xcframework` folders (`path`, optional `sha256`). Needs `manifestVersion` 4. See [Native Dependencies](/plugin/native-dependencies).                                                                 |
+| `requiredFiles`                            | Object                   | Optional            | `{}`                         | Files the app must list in `nativeFiles`, by name: `{ "android": [...], "ios": [...] }`.                                                                                                                     |
+| `android.manifestEntries`                  | Array of Objects         | Optional            | `[]`                         | Android components: activities, services, receivers and providers. See [Android Components](/plugin/android-components).                                                                                     |
+| `ios.entitlements`                         | Object                   | Optional            | `{}`                         | iOS entitlements by key, such as `aps-environment`. Needs `manifestVersion` 2. See [iOS Entitlements](/plugin/ios-entitlements).                                                                             |
+| `ios.infoPlist`                            | Object                   | Optional            | `{}`                         | `Info.plist` keys of any type, such as `UIBackgroundModes`. Needs `manifestVersion` 3. See [Info.plist Keys](/plugin/info-plist-keys).                                                                       |
+| `ios.backgroundTasks`                      | Array of Strings         | Optional            | `[]`                         | iOS `BGTaskScheduler` identifiers the plugin handles. Needs `manifestVersion` 5. See [Background Tasks](/plugin/background-tasks-and-notifications#5-ios-background-tasks).                                  |
+| `android.metaData`                         | Array of Objects         | Optional            | `[]`                         | Application-level `<meta-data>`. Needs `manifestVersion` 3. See [Android Meta-data and Queries](/plugin/android-meta-data-and-queries).                                                                      |
+| `android.queries`                          | Object                   | Optional            | `{}`                         | Apps to see on Android 11+ (`packages`, `intents`). Needs `manifestVersion` 3. See [Android Meta-data and Queries](/plugin/android-meta-data-and-queries).                                                   |
+| `methods`                                  | Array of Strings         | Optional            | `[]`                         | List of `@WefterMethod` function names implemented by native source files.                                                                                                                                   |
+| `hooks`                                    | Array of Strings         | Optional            | `[]`                         | List of `@WefterHook` signal names implemented by native source files.                                                                                                                                       |
+| `events`                                   | Array of Strings         | Optional            | `[]`                         | List of event names emitted by native plugin code (`emit`).                                                                                                                                                  |
 
 ---
 
 ## Field Details & Examples
+
+### Compatibility: `manifestVersion`, `wefter`, `platforms`
+
+Tell apps which Wefter versions and platforms your plugin supports. `wefter sync` fails when the app's CLI is outside your `wefter` range or doesn't know your `manifestVersion`, so users get a clear message instead of a broken build. See [Compatibility & Naming](/plugin/compatibility-and-naming), which also covers naming your native files and types so they don't clash with other plugins.
+
+```json
+{
+  "manifestVersion": 1,
+  "wefter": ">=1.0 <2",
+  "platforms": ["android", "ios"]
+}
+```
 
 ### 1. `permissions`
 
@@ -70,6 +93,8 @@ It defines native permissions, Gradle/SPM package dependencies, ProGuard rules, 
 }
 ```
 
+BoMs, local `.aar` and `.xcframework` files and extra Maven repositories are covered in [Native Dependencies](/plugin/native-dependencies).
+
 ### Native files and Gradle plugins
 
 A plugin whose SDK reads a configuration file from the app (Firebase's `google-services.json` and `GoogleService-Info.plist`) lists it in `requiredFiles`; sync stops with a clear message when an environment doesn't provide it through [`nativeFiles`](/docs/app-configuration/native-files). An SDK that needs a Gradle plugin lists it in `gradlePlugins`:
@@ -90,7 +115,7 @@ A plugin's user-facing text lives next to `plugin.json`, in `i18n/<language>.jso
 
 ### 3. `android.manifestEntries`
 
-Declares native Android Activities and Intent Filters woven into `AndroidManifest.xml` during `wefter sync`:
+Declares Android components woven into `AndroidManifest.xml` during `wefter sync`: activities, plus services, broadcast receivers and content providers with `manifestVersion` 2. See [Android Components](/plugin/android-components) for every type and field. An activity that receives a redirect:
 
 ```json
 {
@@ -139,11 +164,70 @@ Lists annotated methods implemented in native source files. `wefter plugin valid
 
 ---
 
+### 5. `ios.entitlements`
+
+iOS entitlements the plugin needs, merged into each environment's entitlements file during `wefter sync`. Needs `manifestVersion` 2. See [iOS Entitlements](/plugin/ios-entitlements).
+
+```json
+{
+  "manifestVersion": 2,
+  "ios": { "entitlements": { "aps-environment": "development" } }
+}
+```
+
+### 6. `ios.infoPlist`
+
+`Info.plist` keys the plugin needs, of any plist type, written between the `WEFTER-INFOPLIST` markers during `wefter sync`. Needs `manifestVersion` 3. See [Info.plist Keys](/plugin/info-plist-keys).
+
+```json
+{
+  "manifestVersion": 3,
+  "ios": { "infoPlist": { "UIBackgroundModes": ["remote-notification"] } }
+}
+```
+
+### 7. `ios.backgroundTasks`
+
+`BGTaskScheduler` identifiers the plugin's `performBackgroundTask` handles. `wefter sync` adds them to `BGTaskSchedulerPermittedIdentifiers` and registers them at launch. Needs `manifestVersion` 5. See [Background Tasks & Notifications](/plugin/background-tasks-and-notifications#5-ios-background-tasks) and [App Lifecycle Hooks](/plugin/app-lifecycle-hooks).
+
+```json
+{
+  "manifestVersion": 5,
+  "ios": {
+    "backgroundTasks": ["dev.acme.sync.refresh"],
+    "infoPlist": { "UIBackgroundModes": ["fetch"] }
+  }
+}
+```
+
+### 8. `android.metaData` and `android.queries`
+
+Application-level `<meta-data>` (values may use `${key}` from `pluginConfig`) and the other apps the plugin needs to see on Android 11+. Needs `manifestVersion` 3. See [Android Meta-data and Queries](/plugin/android-meta-data-and-queries).
+
+```json
+{
+  "manifestVersion": 3,
+  "android": {
+    "metaData": [{ "name": "com.google.android.geo.API_KEY", "value": "${mapsApiKey}" }],
+    "queries": { "packages": ["com.example.wallet"] }
+  }
+}
+```
+
+### Resources
+
+Files in `resources/android/` and `resources/ios/` (icons, sounds, layouts, asset catalogs and a privacy manifest) are found by folder, not declared in `plugin.json`. They need `manifestVersion` 3. See [Plugin Resources](/plugin/resources).
+
+---
+
 ## Full `plugin.json` Example
 
 ```json
 {
   "name": "camera-scanner",
+  "manifestVersion": 2,
+  "wefter": ">=1.0 <2",
+  "platforms": ["android", "ios"],
   "permissions": {
     "android": ["android.permission.CAMERA"],
     "ios": {

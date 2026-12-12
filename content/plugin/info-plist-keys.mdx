@@ -1,0 +1,109 @@
+---
+title: Info.plist Keys
+icon: FileCog
+description: Add Info.plist keys of any type from a plugin, such as UIBackgroundModes for silent push, and how apps override them.
+---
+
+## Overview
+
+Many iOS SDKs need `Info.plist` keys that aren't usage descriptions:
+
+- silent push needs `remote-notification` in `UIBackgroundModes`;
+- `canOpenURL` needs the scheme in `LSApplicationQueriesSchemes`;
+- SDKs read their own flags and IDs, such as `FirebaseAppDelegateProxyEnabled` or `GADApplicationIdentifier`.
+
+`permissions.ios` only takes text. `ios.infoPlist` takes any plist value:
+
+```json title="plugin.json"
+{
+  "name": "acme-push",
+  "manifestVersion": 3,
+  "ios": {
+    "infoPlist": {
+      "UIBackgroundModes": ["remote-notification", "fetch"],
+      "LSApplicationQueriesSchemes": ["acme-wallet"],
+      "FirebaseAppDelegateProxyEnabled": false
+    }
+  }
+}
+```
+
+| Property        | Type                         | Default | Description                                                                |
+| --------------- | ---------------------------- | ------- | -------------------------------------------------------------------------- |
+| `ios.infoPlist` | `Record<string, PlistValue>` | `{}`    | `Info.plist` keys and their values. Needs `"manifestVersion": 3` or later. |
+
+A `PlistValue` is a string, number, boolean, or a list or dictionary of them, at most three levels deep. Whole numbers are written as `<integer>`, other numbers as `<real>`. A plugin with `ios.infoPlist` must ship an `ios/` folder.
+
+---
+
+## Keys a plugin can't set
+
+Some keys are written by the Wefter shell or by a `wefter.config.json` setting. Setting them again would put the key in `Info.plist` twice, so `plugin.json` is rejected if it tries:
+
+| Keys                                                                                              | Set by                                                                          |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `CFBundle*` (including `CFBundleURLTypes` and `CFBundleLocalizations`)                            | the shell, [`deepLinks`](/docs/app-configuration/deep-links) and `localization` |
+| `UISupportedInterfaceOrientations*`                                                               | `orientation`                                                                   |
+| `UIStatusBarHidden`                                                                               | `systemBars`                                                                    |
+| `UILaunchStoryboardName`, `UIApplicationSceneManifest`, `LSRequiresIPhoneOS`, `WefterEnvironment` | the shell                                                                       |
+| `NSAppTransportSecurity`                                                                          | the dev server setup                                                            |
+| `ITSAppUsesNonExemptEncryption`                                                                   | `build.ios.usesNonExemptEncryption`                                             |
+| `NS…UsageDescription`                                                                             | [`permissions.ios`](/plugin/permissions), which still works as before           |
+
+---
+
+## What sync writes
+
+`wefter sync` writes the keys between the `WEFTER-INFOPLIST` markers in `Info.plist`, sorted by key:
+
+```xml title=".wefter/native/ios/WefterBridge/Info.plist"
+<!-- WEFTER-INFOPLIST-START -->
+<key>FirebaseAppDelegateProxyEnabled</key>
+<false/>
+<key>LSApplicationQueriesSchemes</key>
+<array>
+	<string>acme-wallet</string>
+</array>
+<key>UIBackgroundModes</key>
+<array>
+	<string>remote-notification</string>
+	<string>fetch</string>
+</array>
+<!-- WEFTER-INFOPLIST-END -->
+```
+
+Everything between the markers is replaced on every sync, so removing a plugin removes its keys. In an ejected project, a key that `Info.plist` already sets outside the markers fails the sync: remove it there and set it in `ios.infoPlist` instead.
+
+## When plugins set the same key
+
+- **Lists are joined** without duplicates, so two plugins can each add a background mode.
+- **Dictionaries are merged** key by key, with the same rules.
+- **Different single values, or values of different types, fail** the sync before the native projects are touched:
+
+```text
+iOS Info.plist keys conflict:
+  - "FirebaseAppDelegateProxyEnabled": plugin "acme-analytics" sets true, but "acme-push" already set false.
+Lists and dictionaries are combined, but other values must match. Choose a value for the app in
+wefter.config.json's "ios": { "infoPlist": { … } }, or remove one of the plugins.
+```
+
+## Overriding in the app
+
+The app always wins. In `wefter.config.json`, a value replaces what plugins set (and settles a conflict), and `null` removes the key. The same reserved keys are refused here too:
+
+```json title="wefter.config.json"
+{
+  "ios": {
+    "infoPlist": {
+      "FirebaseAppDelegateProxyEnabled": false,
+      "UIBackgroundModes": null
+    }
+  }
+}
+```
+
+`Info.plist` is shared by every environment, so `ios.infoPlist` is only allowed at the top level, not per environment.
+
+<Callout type="info">
+  `wefter audit` lists the `Info.plist` keys each plugin sets, and reports conflicts that would fail the sync.
+</Callout>

@@ -35,27 +35,33 @@ wefter sync [projectDir] [--update-lock]
 When executed, `wefter sync` runs through a 15-step pipeline:
 
 1. **Lifecycle Hook (`wefter:sync:before`)**: Fires before config validation or file operations begin.
-2. **Plugin Resolution**: Reads `config.plugins` from `wefter.config.json` and resolves plugin packages from `node_modules`.
+2. **Plugin Resolution**: Reads `config.plugins` from `wefter.config.json` and resolves plugin packages from `node_modules`, then checks that each plugin works with this CLI (`manifestVersion`, `wefter` range) and that no two plugins share a bridge name. See [Compatibility & Naming](/plugin/compatibility-and-naming).
 3. **Permission Audit**: Scans Android plugin Kotlin sources for sensitive APIs (`CameraX`, `LocationManager`) and ensures matching Android permissions are declared in `plugin.json`.
 4. **Lockfile Verification**: Compares installed plugin versions against `wefter.lock.json` and checks for version drift (unless `--update-lock` is passed).
+   - Compares each plugin's capabilities against [`wefter.capabilities.lock.json`](/cli/capability-lock): new ones are listed and must be accepted (in the terminal, or with `--accept-capabilities`) before anything is changed.
 5. **Plugin Validation**: Runs structural and signature validations on all resolved plugin directories (`validatePluginDirectory`).
 6. **Native Shell Copy**: Re-creates native project shells in `.wefter/native/android` and `.wefter/native/ios` from template shells (preserving build cache directories `.gradle` and `build`).
 7. **Namespace Rewriting**: Injects your application's Android namespace into `build.gradle.kts` and updates Kotlin package import declarations.
 8. **Web Assets Bundling**: Copies compiled web assets from `config.webDir` into Android assets (`app/src/main/assets/public`) and iOS public bundle resources.
-9. **Native Plugin Source Weaving**: Copies Kotlin (`.kt`) and Swift (`.swift`) source files from installed npm plugin packages into the native project trees.
+9. **Native Plugin Source Weaving**: Copies Kotlin (`.kt`) and Swift (`.swift`) source files from installed npm plugin packages into the native project trees, for the platforms each plugin supports (`platforms`). Fails first if two plugins ship the same file path, declare the same top-level type, or provide the same resource.
+   - Copies each plugin's `resources/android/` to `app/src/main/res-plugins/<plugin>/` (added to Gradle's `res` folders) and `resources/ios/` to `WefterBridge/Resources/Plugins/<plugin>/`, and merges plugins' privacy manifests and the app's `ios.privacyManifest` into `PrivacyInfo.xcprivacy` ([Plugin Resources](/plugin/resources)).
 10. **Dependency & Manifest Merging**:
-    - Merges Gradle dependencies (`build.gradle.kts`) and SPM packages (`Package.swift`).
+    - Merges Gradle dependencies, platforms (BoMs, with the app's `android.platformVersions`) and plugins' `.aar` files (`build.gradle.kts`), extra Maven repositories (`settings.gradle.kts`), and SPM packages and plugins' `.xcframework`s (`Package.swift`). Fails first on two versions of one platform, a versionless library without a platform, or two binaries with one name ([Native Dependencies](/plugin/native-dependencies)).
     - Merges `AndroidManifest.xml` permissions, activities, intent-filters, and ProGuard rules (`proguard-rules.pro`), adding the Android permissions behind the app's own `permissions` (camera, microphone, location).
     - Merges iOS `Info.plist` usage description keys, including the messages in `permissions`, which win over a plugin's for the same key.
+    - Writes plugin components (activities, services, receivers, providers) into `AndroidManifest.xml`, and fails if two declare the same class or provider authority.
+    - Writes plugins' application-level `<meta-data>` and one merged `<queries>` into `AndroidManifest.xml`, with the app's `android.metaData` overrides ([Android Meta-data and Queries](/plugin/android-meta-data-and-queries)).
+    - Writes plugins' `ios.infoPlist` keys, with the app's `ios.infoPlist` overrides, into `Info.plist` ([Info.plist Keys](/plugin/info-plist-keys)). Plugins' `ios.backgroundTasks` are added to `BGTaskSchedulerPermittedIdentifiers`; two plugins declaring the same task fail first ([Background Tasks](/plugin/background-tasks-and-notifications#5-ios-background-tasks)).
 11. **Environment Configuration**: Injects per-environment product flavors (`build.gradle.kts`) and iOS xcconfig files (`Environment-<env>.xcconfig`). Environments beyond `development` and `production`, such as `staging`, get their own Android product flavor and iOS `Debug-<Env>` / `Release-<Env>` build configurations.
     - **Version**: Writes `version` and `buildNumber` into `versionName` / `versionCode` (Android) and `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` in `Shared.xcconfig` (iOS).
     - **Export compliance**: Writes `ITSAppUsesNonExemptEncryption` into `Info.plist` when `build.ios.usesNonExemptEncryption` is set.
+    - **Entitlements**: Writes each environment's `Entitlements-<env>.entitlements` from Universal Links domains, plugins' `ios.entitlements` and the app's `ios.entitlements` overrides, and sets `CODE_SIGN_ENTITLEMENTS` ([iOS Entitlements](/plugin/ios-entitlements)).
 12. **Embedded Sites, Languages & Native Files**:
     - Adds `frames.allow` (and sites granted `frames.plugins`) to the Content Security Policy's `frame-src`, and writes the plugin grants into both shells ([Embedded Sites](/docs/app-configuration/embedded-sites)).
     - Merges the shell's, plugins' and `localization.messages` text for `localization.languages` into the file the shells read, declares the languages to iOS (`CFBundleLocalizations`) and Android (`locales_config.xml`), and writes the translated app name and permission messages ([Languages](/docs/app-configuration/localization)). Warns about unused keys and missing translations.
     - Copies each environment's `nativeFiles` into `app/src/<env>/` (Android) and `Resources/EnvironmentFiles/<env>/` (iOS), stops when a plugin's `requiredFiles` are missing, and applies plugins' `gradlePlugins` ([Native Files](/docs/app-configuration/native-files)).
 13. **Icon & Splash Generation**: Generates native launcher icons and splash screens if `config.icon` or `config.splash` are defined.
-14. **Bridge Registry Generation**: Writes `WefterPluginRegistry.kt` and `WefterPluginRegistry.swift` containing registration code for all native plugin methods.
+14. **Bridge Registry Generation**: Writes `GeneratedRegistry.kt` and `GeneratedRegistry.swift`, which register every plugin's methods and hooks. They also call plugins' [app lifecycle hooks](/plugin/app-lifecycle-hooks): `WefterApplication` calls the Android ones through `GeneratedRegistry.kt`, and `PluginHost` calls the iOS ones and registers background tasks from the lists in `GeneratedRegistry.swift`.
 15. **Lockfile Update (`wefter.lock.json`)**: Writes updated plugin version numbers and integrity hashes.
 16. **Sync Freshness Marker & Hook (`wefter:sync:after`)**: Writes `.wefter/sync.marker` and executes `wefter:sync:after` lifecycle hook.
 
@@ -71,9 +77,10 @@ When executed, `wefter sync` runs through a 15-step pipeline:
 
 ### Options (Flags)
 
-| Flag            | Type    | Description                                                                                                    | Default |
-| --------------- | ------- | -------------------------------------------------------------------------------------------------------------- | ------- |
-| `--update-lock` | Boolean | Accepts plugin version drift against `wefter.lock.json` and updates the lockfile instead of throwing an error. | `false` |
+| Flag                    | Type    | Description                                                                                                         | Default |
+| ----------------------- | ------- | ------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--update-lock`         | Boolean | Accepts plugin version drift against `wefter.lock.json` and updates the lockfile instead of throwing an error.      | `false` |
+| `--accept-capabilities` | Boolean | Accepts capabilities plugins ask for that [`wefter.capabilities.lock.json`](/cli/capability-lock) doesn't list yet. | `false` |
 
 ---
 
@@ -103,6 +110,7 @@ wefter sync ./apps/mobile
 
 ```text
 [SUCCESS] Synced 2 plugin(s): @wefterjs/camera, @wefterjs/device
+[INFO] Run code at app launch: @wefterjs/camera
 [INFO] Run `wefter build android` or `wefter run android` to compile.
 ```
 
@@ -128,9 +136,17 @@ If plugins declare exported Android components or contain Gradle dependency vers
 
 ## Failure Modes & Error Resolution
 
-| Error Message                                            | Root Cause                                                                                          | Actionable Resolution                                                                          |
-| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `wefter.config.json not found`                           | Command run outside a Wefter project directory.                                                     | Run `wefter init` or `cd` into your project directory.                                         |
-| `Plugin permission audit failed: ...`                    | A plugin uses native APIs (e.g. `CameraX`) without declaring required permissions in `plugin.json`. | Add missing permission to plugin's `plugin.json` file.                                         |
-| `Plugin version drift detected against wefter.lock.json` | Plugin version in `package.json` differs from `wefter.lock.json`.                                   | Run `wefter sync --update-lock` to accept the updated plugin version.                          |
-| `Web asset directory "dist" does not exist`              | `config.webDir` does not exist or has not been built yet.                                           | Run your web build script (e.g. `npm run build` or `vite build`) to produce the output folder. |
+| Error Message                                                             | Root Cause                                                                                                                                      | Actionable Resolution                                                                                                         |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `wefter.config.json not found`                                            | Command run outside a Wefter project directory.                                                                                                 | Run `wefter init` or `cd` into your project directory.                                                                        |
+| `Plugin permission audit failed: ...`                                     | A plugin uses native APIs (e.g. `CameraX`) without declaring required permissions in `plugin.json`.                                             | Add missing permission to plugin's `plugin.json` file.                                                                        |
+| `Plugin compatibility check failed: ...`                                  | A plugin needs another CLI version (`wefter`), a newer `plugin.json` format (`manifestVersion`), or shares its bridge name with another plugin. | Install a plugin version made for your CLI, update `@wefterjs/cli`, or remove one of the plugins with the same name.          |
+| `Plugins clash with each other: ...`                                      | Two plugins ship the same native file path, declare the same top-level Kotlin or Swift type, or declare the same iOS background task.           | Remove one of the plugins, or ask its author to prefix the name ([Compatibility & Naming](/plugin/compatibility-and-naming)). |
+| `iOS entitlements conflict: ...`                                          | Two plugins set different values for one entitlement.                                                                                           | Choose the value in `wefter.config.json` (`"ios": { "entitlements": { … } }`), or remove one of the plugins.                  |
+| `Gradle dependencies can't be merged: ...`                                | Two plugins use different versions of one Gradle platform (BoM), or a library has no version and no platform covers it.                         | Choose the version in `"android": { "platformVersions": { … } }`, or ask the plugin's author to add the version.              |
+| `iOS Info.plist keys conflict: ...`                                       | Two plugins set different values (or types) for one `Info.plist` key.                                                                           | Choose the value in `wefter.config.json` (`"ios": { "infoPlist": { … } }`), or remove one of the plugins.                     |
+| `Android meta-data conflict: ...`                                         | Two plugins give one application-level `<meta-data>` different values.                                                                          | Choose the value in `wefter.config.json` (`"android": { "metaData": { … } }`), or remove one of the plugins.                  |
+| `Android manifest entries clash: ...`                                     | Two plugins declare the same component class or provider authority, or one the shell already declares.                                          | Remove one of the plugins. Plugins sharing files can use `WefterFiles.uriFor` instead of their own provider.                  |
+| `Plugins ask for capabilities wefter.capabilities.lock.json doesn't list` | A plugin update (or a new plugin) asks for permissions, entitlements, repositories, binaries or hooks you haven't accepted.                     | Review the list, then run `wefter sync --accept-capabilities` and commit the lockfile.                                        |
+| `Plugin version drift detected against wefter.lock.json`                  | Plugin version in `package.json` differs from `wefter.lock.json`.                                                                               | Run `wefter sync --update-lock` to accept the updated plugin version.                                                         |
+| `Web asset directory "dist" does not exist`                               | `config.webDir` does not exist or has not been built yet.                                                                                       | Run your web build script (e.g. `npm run build` or `vite build`) to produce the output folder.                                |

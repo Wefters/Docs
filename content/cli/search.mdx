@@ -1,0 +1,38 @@
+---
+title: wefter search
+icon: Search
+description: Find Wefter plugins on npm by the wefter-plugin keyword.
+---
+
+## Synopsis
+
+```bash
+wefter search [term]
+```
+
+## What It Does
+
+Searches the public npm registry for packages with the `wefter-plugin` keyword that match `term`, and lists their name, latest version and description. Official `@wefterjs/*` plugins come first, marked `(official)`. Without a term, it lists all plugins, up to 20.
+
+Plugin authors: add `"wefter-plugin"` to `keywords` in `package.json` so your plugin shows up. `wefter create-plugin` does, and `wefter plugin validate` warns when it's missing. See [Validating & Publishing](/plugin/validating-and-publishing).
+
+## Usage Examples
+
+```bash
+wefter search payments
+```
+
+```text
+Plugins (2):
+  @wefterjs/share@1.0.1 (official) — Share text, links and files with other apps.
+  acme-payments@2.3.0 — Wallet payments for Wefter apps.
+Add one with `wefter add <package>`.
+```
+
+The [plugin gallery](/plugins) lists plugins reviewed by the Wefter team, with the Wefter version each was last checked with.
+
+## Failure Modes & Error Resolution
+
+| Error Message                                    | Root Cause                               | Actionable Resolution                     |
+| ------------------------------------------------ | ---------------------------------------- | ----------------------------------------- |
+| `npm registry returned HTTP <N> for the search.` | The registry failed or rate-limited you. | Check network access and try again later. |

@@ -8,6 +8,8 @@ description: Follow the app's lifecycle, start other screens, receive notificati
 
 A plugin is created once for the app's screen and lives as long as it. When the web view is rebuilt after its content process crashed, the plugins stay: listeners, open sessions and state survive.
 
+Code that must run before the screen exists, or without one (starting an SDK at launch, a silent push, a background task), goes in static [app lifecycle hooks](/plugin/app-lifecycle-hooks) instead.
+
 ---
 
 ## Android

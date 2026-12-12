@@ -1,0 +1,110 @@
+---
+title: Plugin Resources
+icon: Images
+description: Ship drawables, sounds, layouts, asset catalogs and a privacy manifest with a plugin, and how they are merged into the app.
+---
+
+## Overview
+
+Plugins often need files next to their code: a small notification icon, a notification sound, a `FileProvider` paths file, a layout, an asset catalog, or Apple's privacy manifest. Put them in a `resources/` folder:
+
+```text
+acme-push/
+  android/              Kotlin sources
+  ios/                  Swift sources
+  resources/
+    android/            res-style folders: drawable/, raw/, xml/, values/, layout/, …
+      drawable/acme_push_ic_stat.xml
+      raw/acme_push_chime.ogg
+    ios/                asset catalogs, sounds, .xib, .storyboard, .lproj folders
+      AcmePushAssets.xcassets/
+      acme_push_chime.caf
+      PrivacyInfo.xcprivacy
+  plugin.json
+```
+
+Nothing is declared in `plugin.json`: Wefter finds the folders. A plugin with resources needs `"manifestVersion": 3` or later, because an older CLI would leave them out without saying so.
+
+<Callout type="warn">
+  Add `"resources"` to `files` in the plugin's `package.json`, or `npm publish` leaves it out. `wefter plugin validate`
+  warns when `files` leaves out `android/`, `ios/` or `resources/`. Plugins made with `wefter create-plugin` already
+  list it.
+</Callout>
+
+---
+
+## Android
+
+`wefter sync` copies each plugin's `resources/android/` to `app/src/main/res-plugins/<plugin>/`, and adds that folder to the app's resources in `build.gradle.kts`:
+
+```kotlin title=".wefter/native/android/app/build.gradle.kts"
+// WEFTER-PLUGIN-RES-START
+sourceSets.getByName("main").res.srcDirs("src/main/res-plugins/acme-push")
+// WEFTER-PLUGIN-RES-END
+```
+
+Use the resources from Kotlin as usual (`R.drawable.acme_push_ic_stat`) or from [`android.metaData`](/plugin/android-meta-data-and-queries) (`@drawable/acme_push_ic_stat`).
+
+`wefter plugin validate` fails a plugin whose resources would break the Android build:
+
+- every file must be inside a resource folder: `anim`, `animator`, `color`, `drawable`, `font`, `interpolator`, `layout`, `menu`, `mipmap`, `navigation`, `raw`, `transition`, `values` or `xml`, with optional qualifiers such as `drawable-hdpi` or `values-fr`;
+- file names may only use lowercase letters, digits and `_`, and start with a letter.
+
+## iOS
+
+`wefter sync` copies each plugin's `resources/ios/` to `WefterBridge/Resources/Plugins/<plugin>/`. That folder belongs to the app target, so Xcode compiles asset catalogs, nibs and storyboards and bundles everything else. Load them from the main bundle:
+
+```swift
+let sound = UNNotificationSound(named: UNNotificationSoundName("acme_push_chime.caf"))
+let icon = UIImage(named: "AcmePushIcon")
+```
+
+Folders other than `.xcassets` and `.lproj` are flattened in the bundle: only the file name counts.
+
+---
+
+## Names must be unique
+
+Resources from every plugin and the shell end up in one place: one `R` class on Android, one app bundle on iOS. `wefter sync` fails before touching the native projects when two plugins, or a plugin and the shell, provide the same resource:
+
+```text
+Plugins clash with each other:
+  - Android resource "drawable/ic_stat" is provided by "acme-push" and "other-push". Prefix resource names with the plugin's name (e.g. "other-push_ic_stat").
+  - iOS resource file "chime.caf" is provided by "acme-push" and "other-push". Prefix resource names with the plugin's name.
+```
+
+Android compares resources by type and name, so `drawable-hdpi/ic_stat.png` and `drawable/ic_stat.xml` are the same resource, and so is every `<string name="…">` in `values/`. iOS compares asset names across catalogs, and file names (a `.xib` becomes a `.nib`).
+
+Start every resource name with the plugin's name (`acme_push_ic_stat`, `AcmePushIcon`). `wefter plugin validate` warns about resources that don't.
+
+---
+
+## Privacy manifests
+
+If a plugin's native code uses an API from one of Apple's ["required reason" categories](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api) (such as `UserDefaults` or file timestamps), or collects data, it ships `resources/ios/PrivacyInfo.xcprivacy`. It is not copied, because two files with that name would clash. `wefter sync` merges it into the app's `PrivacyInfo.xcprivacy` instead:
+
+| Key                           | Merged as                                                                                  |
+| ----------------------------- | ------------------------------------------------------------------------------------------ |
+| `NSPrivacyAccessedAPITypes`   | one entry per API type, with the reasons of every manifest                                 |
+| `NSPrivacyCollectedDataTypes` | one entry per data type; linked or used for tracking if any manifest says so; all purposes |
+| `NSPrivacyTracking`           | `true` if any manifest says so                                                             |
+| `NSPrivacyTrackingDomains`    | all domains                                                                                |
+
+A `PrivacyInfo.xcprivacy` inside `ios/` fails validation, since it would be compiled in next to the app's: move it to `resources/ios/`.
+
+### The app's own privacy manifest
+
+The web app may collect data too, for example through analytics. Point `ios.privacyManifest` in `wefter.config.json` at a privacy manifest of the app's own. It is merged with the shell's and the plugins' the same way:
+
+```json title="wefter.config.json"
+{
+  "ios": { "privacyManifest": "native/PrivacyInfo.xcprivacy" }
+}
+```
+
+<Callout type="info">
+  In an ejected project, plugins' manifests are merged into the `PrivacyInfo.xcprivacy` already there, so entries from a
+  removed plugin stay until you delete them by hand.
+</Callout>
+
+`wefter audit` lists each plugin's resources and whether it ships a privacy manifest.
