@@ -40,6 +40,36 @@ npm install --save-dev @wefterjs/cli
 yarn add -D @wefterjs/cli
 ```
 
+### Using `bun`
+
+```bash
+bun add -d @wefterjs/cli
+```
+
+### Beta releases
+
+Pre-releases, such as 1.1.0-beta.0 with community plugin support, are published under the `beta` tag. Install one by adding `@beta`:
+
+```bash
+pnpm add -D @wefterjs/cli@beta
+```
+
+### Global install (the `wefter` command anywhere)
+
+A global install puts the `wefter` command on your `PATH`, so you can run `wefter init` in any folder without `npx`:
+
+```bash
+npm install -g @wefterjs/cli
+# or
+pnpm add -g @wefterjs/cli
+# or
+yarn global add @wefterjs/cli
+# or
+bun add -g @wefterjs/cli
+```
+
+Add `@beta` (`npm install -g @wefterjs/cli@beta`) for the latest pre-release. A bare `wefter` always runs the global copy, even inside a project; `npx wefter` and package scripts run the version pinned in the project. See [Local and Global Installs](#local-and-global-installs).
+
 ---
 
 ## Binary Resolution & Invocation Methods
@@ -94,17 +124,25 @@ npm run build:android
 
 ---
 
-## One-Shot Execution (`npx wefter init`)
+## One-Shot Execution (`npx @wefterjs/cli init`)
 
-If you execute `npx wefter init` in a directory where `@wefterjs/cli` is not yet installed, `npx` prompts to download the package temporarily to run initialization:
+In a project where `@wefterjs/cli` is not installed yet, run the package by its full name. `npx` downloads it temporarily and runs its `wefter` command:
+
+```bash
+npx @wefterjs/cli init
+# or, for the beta
+npx @wefterjs/cli@beta init
+```
 
 ```text
 Need to install the following packages:
-@wefterjs/cli@0.0.3
+@wefterjs/cli@<version>
 Ok to proceed? (y)
 ```
 
-Once `wefter init` completes, `@wefterjs/cli` is automatically declared in your `package.json` under `devDependencies`. Subsequent invocations will use your local pinned package.
+`npx wefter init` does not work here: without a local install, `npx` looks for an npm package named `wefter`, which is not the CLI.
+
+`wefter init` adds `@wefterjs/cli` to `devDependencies`. Install your dependencies (`pnpm install`), and from then on `npx wefter` runs the project's pinned version.
 
 ---
 
@@ -125,9 +163,9 @@ wefter run --help
 
 ---
 
-## Global Installation Avoidance
+## Local and Global Installs
 
-We strongly recommend **against** installing `@wefterjs/cli` globally (`npm install -g @wefterjs/cli`), except for global build server containers. Local project installation guarantees:
+A global install (`npm install -g @wefterjs/cli`) is handy for `wefter init` and quick commands. For building a project, use the project's own copy (`npx wefter` or package scripts), which guarantees:
 
 1. **Deterministic Builds**: Every team member uses the exact same CLI version specified in `package.json`.
 2. **CI Compatibility**: CI pipelines automatically use lockfile-pinned dependencies without extra environment setup.

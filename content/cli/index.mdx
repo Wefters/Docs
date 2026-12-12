@@ -75,21 +75,25 @@ npx wefter <command> [options]
 
 ```bash
 # 1. Initialize Wefter configuration in your web project
-npx wefter init
+#    (or `wefter init` with a global install)
+npx @wefterjs/cli init
 
-# 2. Audit local machine prerequisites
+# 2. Install the dependencies init added (including @wefterjs/cli)
+pnpm install
+
+# 3. Audit local machine prerequisites
 npx wefter doctor
 
-# 3. Add a native capability plugin (fetches version, updates package.json & config)
+# 4. Add a native capability plugin (fetches version, updates package.json & config)
 npx wefter add @wefterjs/camera
 
-# 4. Install the package with your package manager
+# 5. Install the package with your package manager
 pnpm add @wefterjs/camera@<version>
 
-# 4. Weave configuration & plugins into native shells
+# 6. Weave configuration & plugins into native shells
 npx wefter sync
 
-# 5. Launch app with live hot reload
+# 7. Launch app with live hot reload
 npx wefter run android --watch
 # or: npx wefter run ios --watch
 ```

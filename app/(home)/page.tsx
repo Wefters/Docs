@@ -163,8 +163,8 @@ public class CameraPlugin: WefterPlugin {
 const installOptions = {
   npx: {
     label: "npx",
-    cmd: "npx wefter init && npm install && npx wefter sync",
-    lines: ["npx wefter init", "npm install", "npx wefter sync"],
+    cmd: "npx @wefterjs/cli init && npm install && npx wefter sync",
+    lines: ["npx @wefterjs/cli init", "npm install", "npx wefter sync"],
   },
   global: {
     label: "Global CLI",
