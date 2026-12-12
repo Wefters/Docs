@@ -7,7 +7,7 @@ description: Compiles, installs, and launches your app on a physical Android dev
 ## Synopsis
 
 ```bash
-wefter run <android|ios|all> [--watch] [--env <name>] [--simulator <name>] [projectDir]
+wefter run <android|ios|all> [--watch] [--lan] [--env <name>] [--simulator <name>] [--device [name]] [projectDir]
 ```
 
 ## Overview & Use Cases
@@ -74,8 +74,10 @@ When invoked, `wefter run` executes the following sequence:
 | Flag                 | Type    | Description                                                               | Default                          |
 | -------------------- | ------- | ------------------------------------------------------------------------- | -------------------------------- |
 | `--watch`            | Boolean | Starts a local Vite dev server and enables live hot reload on-device.     | `false`                          |
+| `--lan`              | Boolean | With `--watch`, force the app to connect via the machine's LAN IP instead of `adb reverse` (Android) or `localhost` (iOS Simulator). Not needed with `--device`, which already uses the LAN IP. | `false` |
 | `--env <name>`       | String  | Environment to run against (from `environments` in `wefter.config.json`). | `"development"`                  |
 | `--simulator <name>` | String  | **iOS only**: `xcrun simctl` device name or UDID to launch on.            | First available iPhone simulator |
+| `--device [name]`    | Boolean / String | **iOS only**: Run on a connected physical iOS device (optionally by name or UDID). Uses the LAN dev server automatically with `--watch`. | `false` |
 
 ---
 
@@ -91,6 +93,12 @@ wefter run android --watch
 
 ```bash
 wefter run ios --watch
+```
+
+### Run on a Physical iOS Device with Hot Reload
+
+```bash
+wefter run ios --device --watch
 ```
 
 ### Run on Android and iOS with Hot Reload
