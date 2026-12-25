@@ -39,6 +39,18 @@ Pages from other origins can't. Both shells check the origin of every call, comp
 
 ---
 
+### Tokens and Secrets
+
+- Keep tokens in `@wefterjs/secure-storage`, not in `localStorage` or `@wefterjs/storage`.
+- A background job can send a token without storing it in the job: use `{ secret: "apiToken" }` as the header's value. See [Background Jobs](/docs/background-jobs#do-something-once).
+- To protect a secret with a fingerprint or face, use `setSecret` and `getSecret` of `@wefterjs/biometric`. `authenticate` only tells your JavaScript that the user was recognised, which a changed script could skip.
+
+### Background Script
+
+The background script has no page and no other origin's code in it. It can call only the methods plugins list in `backgroundMethods`; others reject with `NOT_AVAILABLE_IN_BACKGROUND`.
+
+---
+
 ## 2. Content Security Policy (CSP) Guidelines
 
 The bundled files are already served with a Content Security Policy that only runs the app's own scripts, allows images, media and network requests over HTTPS and from the page's own `blob:` and `data:` URLs, and lets frames show only the app's own pages and the sites in `frames.allow` (see [Web APIs](/docs/app-configuration/web-apis#content-security-policy)). A policy in your `index.html` applies on top of it, so you can narrow it further.

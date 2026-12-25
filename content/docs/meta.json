@@ -12,6 +12,7 @@
     "plugin-registry",
     "app-configuration",
     "javascript-apis",
+    "background-jobs",
     "---Advanced & Production---",
     "releasing-and-publishing",
     "ci-cd-pipelines",

@@ -10,8 +10,8 @@ description: Handling native Android WorkManager, iOS BGTaskScheduler, local not
 Mobile applications frequently require executing tasks in the background (e.g. background telemetry sync, periodic location updates) or pushing real-time notification events to JavaScript.
 
 <Callout>
-  To run jobs in an **app**, use `@wefterjs/background`: it schedules, retries and runs JavaScript with the app closed.
-  This page is for plugins that need native background code of their own.
+  To run jobs in an **app**, use [`@wefterjs/background`](/docs/background-jobs): it schedules, retries and runs
+  JavaScript with the app closed. This page is for plugins that need native background code of their own.
 </Callout>
 
 This guide explains how Wefter plugins interface with Android `WorkManager`, iOS `BGTaskScheduler`, push notifications (FCM/APNs), and real-time hook streams (`emit`).

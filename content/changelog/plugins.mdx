@@ -1,0 +1,27 @@
+---
+title: Plugins
+icon: Puzzle
+description: Changelog of the official Wefter plugins.
+---
+
+Changes to the official `@wefterjs/*` plugins. Each plugin has its own version. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+### Added
+
+- `@wefterjs/background`: a new plugin for jobs on a timer, on events or once, with requests, retries and background JavaScript. See [Background Jobs](/docs/background-jobs).
+- `@wefterjs/biometric`: `setSecret`, `getSecret`, `hasSecret` and `removeSecret` keep a secret that the device releases only after a biometric check.
+- `@wefterjs/secure-storage`: `availableInBackground` makes a value readable while an iPhone is locked, for background jobs.
+- `@wefterjs/storage`, `@wefterjs/secure-storage`, `@wefterjs/network` and `@wefterjs/device` work in background jobs.
+
+### Changed
+
+- Every plugin declares the Wefter versions and platforms it works with, and lists `@wefterjs/core` as a peer dependency.
+- `@wefterjs/secure-storage` on iOS: reading a value while the phone is locked rejects with `LOCKED`.
+
+### Fixed
+
+- `@wefterjs/biometric` on Android: a second prompt while one is open rejects with `PROMPT_OPEN` instead of leaving a call without an answer.
+- `@wefterjs/clipboard` on iOS: the app stays responsive while the system asks to allow pasting.
+- `@wefterjs/network` on iOS: `getStatus` waits until the connection is known.

@@ -37,7 +37,7 @@ When executed, `wefter plugin validate` runs a 7-step inspection suite:
 5. **Android Manifest & Gradle Coordinate Checks**:
    - Verifies class references declared in `android.manifestEntries` resolve to actual `class` or `object` definitions in Kotlin source.
    - Validates `nativeDependencies.android.gradle` strings conform to Maven coordinate format (`group:artifact:version`).
-6. **Method & Hook Consistency Audit**: Cross-checks methods/hooks declared in `plugin.json` against methods/hooks annotated in native source files across all supported platforms.
+6. **Method & Hook Consistency Audit**: Cross-checks methods/hooks declared in `plugin.json` against methods/hooks annotated in native source files across all supported platforms. Also checks that every name in `backgroundMethods` is in `methods`, and that the Android class can be created without a screen.
 7. **Dangerous Permission Handler Check (Android)**: If `plugin.json` declares dangerous Android permissions (camera, location, contacts, etc.), verifies that Kotlin source includes `PERMISSION_DENIED` handling code.
 
 It also prints warnings, which don't fail the check:

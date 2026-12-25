@@ -1,0 +1,190 @@
+---
+title: Background Jobs
+icon: Timer
+description: Run work on a timer, when something happens, or once when the network returns, even while the app is closed.
+---
+
+## Overview
+
+`@wefterjs/background` runs jobs while your app is open, in the background or closed. A job sends an HTTP request, runs a JavaScript task from your app's background script, or calls another plugin. Jobs are kept on disk, survive restarts, wait for the network and are tried again when they fail.
+
+The web app itself doesn't run while it is closed, so `setInterval` or a service worker in your page can't do this.
+
+---
+
+## Installation and setup
+
+```bash
+wefter add @wefterjs/background
+wefter sync
+```
+
+Tasks in JavaScript need a background script. Name it in `wefter.config.json`:
+
+```json
+{
+  "background": { "entry": "src/background.ts" }
+}
+```
+
+`wefter sync` bundles it apart from your web app.
+
+<Callout type="warn">
+  `wefter run --watch` doesn't reload the background script. Run the command again after changing it.
+</Callout>
+
+## What to expect
+
+**The system decides when background work runs.** Every time you give is "not before", never "at".
+
+|                                 | Android                                                                                        | iOS                                                            |
+| ------------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| App open                        | At once                                                                                        | At once                                                        |
+| App left or closed              | Usually within minutes. Android may hold work back to group it, or when the app is rarely used | When iOS expects the app to be used; it can take hours         |
+| One-time requests after leaving | Like other jobs                                                                                | Handed to iOS, which sends them even when the app is suspended |
+| Phone restarted                 | Jobs continue without opening the app                                                          | When iOS next starts the app                                   |
+| Swiped away                     | Usually continues; some manufacturers stop it                                                  | Stops until the app is opened                                  |
+| Force stopped                   | Stops until the app is opened                                                                  | –                                                              |
+
+A job may run twice if the system ends the app midway, so make your work safe to repeat. Requests carry an `Idempotency-Key` header that is the same for every try of one run.
+
+## Schedule a job
+
+```ts
+import { Background } from "@wefterjs/background";
+
+await Background.schedule({
+  id: "refresh-feed",
+  when: { every: "1h" },
+  needs: { network: "any" },
+  run: { task: "refreshFeed", data: { list: "news" } },
+});
+```
+
+The first run is due at once. Call this at every app start if you like: a job that hasn't changed keeps its place.
+
+`when` is one of:
+
+- `{ every: "1h" }`: again and again, every 15 minutes at the shortest.
+- `{ on: "appStart" }`, `"appForeground"`, `"appBackground"` or `"boot"` (Android only; iOS rejects with `UNSUPPORTED_TRIGGER`).
+- `{ on: "orderPaid" }`: an event of your own, started with `Background.trigger("orderPaid", { order: 42 })`.
+
+Times are milliseconds, or text such as `"30s"`, `"15m"`, `"1h"` or `"2d"`.
+
+## Do something once
+
+```ts
+await Background.enqueue({
+  run: {
+    request: {
+      url: "https://api.example.com/messages",
+      method: "POST",
+      headers: { Authorization: { secret: "apiToken", prefix: "Bearer " } },
+      body: { text: "Hello" },
+    },
+  },
+});
+```
+
+The message is sent now, or when the network returns, even if the app is closed by then. Use `after: "10m"` to wait first.
+
+`{ secret: "apiToken" }` is read from `@wefterjs/secure-storage` when the request is sent, so the value is never saved with the job. Store it with `availableInBackground: true`, or it can't be read while an iPhone is locked:
+
+```ts
+await SecureStorage.set({ key: "apiToken", value: token, availableInBackground: true });
+```
+
+`saveTo: "feed"` stores the response with `@wefterjs/storage` under that key.
+
+## Options of every job
+
+| Option           | Default                             | Meaning                                                                                   |
+| ---------------- | ----------------------------------- | ----------------------------------------------------------------------------------------- |
+| `needs.network`  | `"any"` for requests, else `"none"` | `"none"`, `"any"` or `"unmetered"` (such as Wi-Fi)                                        |
+| `needs.charging` | `false`                             | Only while charging                                                                       |
+| `retry.attempts` | `3`                                 | Tries in total, up to 20                                                                  |
+| `retry.backoff`  | `"exponential"`                     | The wait doubles after each try, or stays the same with `"fixed"`                         |
+| `retry.delay`    | `"30s"`                             | The wait before the second try, at least 10 seconds                                       |
+| `timeout`        | `"25s"`                             | The longest a run may take, up to 9 minutes. iOS gives about 30 seconds in the background |
+
+Requests are tried again after network errors and the answers 408, 429 and 5xx, and wait as long as `Retry-After` says. Other failed answers are final.
+
+## The background script
+
+```ts
+// src/background.ts
+import { FinalError, onTask, sendToApp } from "@wefterjs/background/worker";
+import { Storage } from "@wefterjs/storage";
+
+onTask<{ list: string }>("refreshFeed", async ({ data, signal }) => {
+  const response = await fetch(`https://api.example.com/${data.list}`, { signal });
+  if (response.status === 404) throw new FinalError("This list is gone.");
+  if (!response.ok) throw new Error(`The server answered ${response.status}`);
+  await Storage.set({ key: "feed", value: await response.json() });
+  sendToApp("feedReady");
+});
+```
+
+- Every run starts fresh. There is no page: no `window`, `document`, `localStorage` or cookies, and no memory of earlier runs. Keep things with the Storage plugin.
+- Available: `fetch`, `AbortController`, timers, `console`, `URL`, `TextEncoder`, `TextDecoder`, `atob`, `btoa`, `crypto.randomUUID`, `crypto.getRandomValues`, and the plugins below.
+- What the task returns is kept with the run, up to 4 KB. Throwing makes the run fail and be tried again; `FinalError` fails it for good.
+- When the time is up, `signal` is aborted and the task has one second to finish. Returning in that time counts as success, so throw if the rest should be done in another try.
+
+### Plugins that work in the background
+
+Storage, SecureStorage (values stored with `availableInBackground` while an iPhone is locked), Network, Device and Background itself. Other calls reject with `NOT_AVAILABLE_IN_BACKGROUND`. Plugin authors list theirs in [`backgroundMethods`](/plugin/background-tasks-and-notifications#6-methods-that-work-in-the-background).
+
+A job can call one of these methods without a script: `run: { plugin: "storage", method: "set", payload: { … } }`.
+
+## Follow and manage jobs
+
+```ts
+await Background.list(); // every job, with its next and last run
+await Background.history("refresh-feed"); // the last runs; 100 are kept for all jobs together
+await Background.run("refresh-feed"); // now, without changing its schedule
+await Background.cancel("refresh-feed"); // also stops a run in progress
+await Background.cancelAll();
+await Background.getStatus(); // whether the user or the system limits background work
+
+onJobFinished((run) => console.log(run.jobId, run.ok, run.error)); // while the app is open
+onTaskEvent("feedReady", () => reloadFeed()); // from sendToApp
+onBackgroundLog((line) => console.log(line.message)); // the script's console, in debug builds
+```
+
+## Errors
+
+Mistakes in a job reject at once, with codes such as `INTERVAL_TOO_SHORT`, `INVALID_URL`, `NO_BACKGROUND_SCRIPT` and `UNKNOWN_JOB`. `Background.run` rejects with `QUEUE_FULL` when 50 runs already wait.
+
+Failed runs have `error.code` in their history:
+
+| Code                          | Meaning                                                  |
+| ----------------------------- | -------------------------------------------------------- |
+| `HTTP_ERROR`                  | The server answered with an error; see `status`          |
+| `NETWORK_ERROR`               | The server couldn't be reached                           |
+| `TIMEOUT`                     | The run took longer than `timeout`                       |
+| `TASK_FAILED`                 | The task threw an error                                  |
+| `TASK_NOT_FOUND`              | The script registers no task with that name              |
+| `SCRIPT_FAILED`               | The script threw while loading, or didn't start          |
+| `SECRET_UNAVAILABLE`          | SecureStorage has no such key, or the phone is locked    |
+| `NOT_AVAILABLE_IN_BACKGROUND` | The plugin can't do this without a screen                |
+| `INTERRUPTED`                 | The system ended the run 10 times; it is not tried again |
+
+## Testing
+
+**Android:** close the app and make the system run its waiting jobs. Find a job's number with the first command:
+
+```bash
+adb shell dumpsys jobscheduler com.example.app | grep "JOB "
+adb shell cmd jobscheduler run -s -n androidx.work.systemjobscheduler com.example.app 79
+```
+
+**iOS:** the simulator runs jobs while the app is open and just after leaving it, but never starts timed background tasks. Use a real iPhone: leave the app, pause it in Xcode's debugger, and enter
+
+```text
+e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateLaunchForTaskWithIdentifier:@"dev.wefter.background.refresh"]
+```
+
+## What `wefter sync` adds
+
+- Android: the `INTERNET`, `ACCESS_NETWORK_STATE` and `RECEIVE_BOOT_COMPLETED` permissions, and WorkManager.
+- iOS: the `fetch` and `processing` background modes, and two background task identifiers. App Review may ask what the app does in the background.

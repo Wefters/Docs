@@ -1,6 +1,6 @@
 /**
  * Lightweight renderer for the Markdown descriptions of registry plugins, which come from the database
- * rather than from MDX files. Supports fenced code blocks, headings, lists, paragraphs and inline code,
+ * rather than from MDX files. Supports fenced code blocks, headings, lists, tables, paragraphs and inline code,
  * links, bold and italics.
  */
 
@@ -150,7 +150,16 @@ function CodeBlock({ language, code }: { language: string; code: string }) {
   );
 }
 
-/** Renders headings, lists and paragraphs. */
+/** The cells of a table row. A `|` written as `\\|` belongs to its cell. */
+function tableCells(line: string): string[] {
+  return line
+    .trim()
+    .replace(/^\||\|$/g, "")
+    .split(/(?<!\\)\|/)
+    .map((cell) => cell.trim().replace(/\\\|/g, "|"));
+}
+
+/** Renders headings, lists, tables and paragraphs. */
 function MarkdownTextBlock({ text }: { text: string }) {
   const paragraphs = text.split("\n\n");
 
@@ -239,6 +248,35 @@ function MarkdownTextBlock({ text }: { text: string }) {
         }
 
         const lines = trimmed.split("\n");
+        if (lines.length > 1 && lines[0].startsWith("|") && /^\|[\s:|-]+\|$/.test(lines[1].trim())) {
+          return (
+            <div key={pIdx} className="my-4 overflow-x-auto rounded-xl border border-fd-border">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-fd-muted/50">
+                  <tr>
+                    {tableCells(lines[0]).map((cell, i) => (
+                      <th key={i} className="px-4 py-2 font-semibold text-fd-foreground">
+                        {renderInline(cell)}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {lines.slice(2).map((line, i) => (
+                    <tr key={i} className="border-t border-fd-border/60 align-top">
+                      {tableCells(line).map((cell, j) => (
+                        <td key={j} className="px-4 py-2 text-fd-foreground/90">
+                          {renderInline(cell)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          );
+        }
+
         return (
           <p key={pIdx} className="text-sm leading-relaxed text-fd-foreground/90">
             {lines.map((line, lIdx) => (

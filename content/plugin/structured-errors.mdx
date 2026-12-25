@@ -17,16 +17,17 @@ On JavaScript's side, `invokeNative` catches native rejections and throws a stan
 
 The following table lists core error codes exported by `WefterErrorCode` (`@wefterjs/core`):
 
-| Error Code            | Origin             | Description                                                                  | Plugin Author Best Practice                                                      |
-| --------------------- | ------------------ | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `"TIMEOUT"`           | `@wefterjs/core`   | Call exceeded caller's `timeoutMs` limit (defaults to 10s).                  | Optimize long-running native tasks or move them to event streams (`emit`).       |
-| `"ABORTED"`           | `@wefterjs/core`   | Call was cancelled by caller's `AbortSignal`.                                | Clean up native task when cancellation is triggered.                             |
-| `"NO_BRIDGE"`         | `@wefterjs/core`   | Web app running outside native WebView environment (browser tab).            | Test for native bridge using `isNativeBridgeAvailable()`.                        |
-| `"UNKNOWN_PLUGIN"`    | `BridgeDispatcher` | Requested plugin is not declared in `wefter.config.json` or native registry. | Verify plugin package name is listed in `plugins` array.                         |
-| `"UNKNOWN_METHOD"`    | `BridgeDispatcher` | Requested method is not registered on native plugin class.                   | Verify `@WefterMethod` spelling and `plugin.json` method declaration.            |
-| `"PLUGIN_THREW"`      | `BridgeDispatcher` | Native code threw an unhandled runtime exception.                            | Catch exceptions inside native method and call `reject()` explicitly.            |
-| `"PERMISSION_DENIED"` | Native Plugin      | Required Android or iOS permission was denied by user.                       | Call `reject(callback, "PERMISSION_DENIED", "...")` when permission check fails. |
-| `"UNKNOWN"`           | Either             | General catch-all error code.                                                | Avoid generic errors; return specific custom error codes.                        |
+| Error Code                      | Origin             | Description                                                                  | Plugin Author Best Practice                                                                                                                            |
+| ------------------------------- | ------------------ | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `"TIMEOUT"`                     | `@wefterjs/core`   | Call exceeded caller's `timeoutMs` limit (defaults to 10s).                  | Optimize long-running native tasks or move them to event streams (`emit`).                                                                             |
+| `"ABORTED"`                     | `@wefterjs/core`   | Call was cancelled by caller's `AbortSignal`.                                | Clean up native task when cancellation is triggered.                                                                                                   |
+| `"NO_BRIDGE"`                   | `@wefterjs/core`   | Web app running outside native WebView environment (browser tab).            | Test for native bridge using `isNativeBridgeAvailable()`.                                                                                              |
+| `"UNKNOWN_PLUGIN"`              | `BridgeDispatcher` | Requested plugin is not declared in `wefter.config.json` or native registry. | Verify plugin package name is listed in `plugins` array.                                                                                               |
+| `"UNKNOWN_METHOD"`              | `BridgeDispatcher` | Requested method is not registered on native plugin class.                   | Verify `@WefterMethod` spelling and `plugin.json` method declaration.                                                                                  |
+| `"PLUGIN_THREW"`                | `BridgeDispatcher` | Native code threw an unhandled runtime exception.                            | Catch exceptions inside native method and call `reject()` explicitly.                                                                                  |
+| `"PERMISSION_DENIED"`           | Native Plugin      | Required Android or iOS permission was denied by user.                       | Call `reject(callback, "PERMISSION_DENIED", "...")` when permission check fails.                                                                       |
+| `"NOT_AVAILABLE_IN_BACKGROUND"` | `BackgroundBridge` | A background job called a method that isn't in `backgroundMethods`.          | List the method in [`backgroundMethods`](/plugin/background-tasks-and-notifications#6-methods-that-work-in-the-background) if it works with no screen. |
+| `"UNKNOWN"`                     | Either             | General catch-all error code.                                                | Avoid generic errors; return specific custom error codes.                                                                                              |
 
 ---
 

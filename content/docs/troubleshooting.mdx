@@ -158,3 +158,13 @@ WefterBridgeError: [FORBIDDEN_ORIGIN] https://pay.example.com may not call clipb
 
 - **Root Cause**: The device's Android System WebView is older than version 82 and can't keep the bridge limited to the app's own pages.
 - **Solution**: Update Android System WebView (or Chrome, on devices where it provides the web view) from Google Play. The screen's button opens its store page.
+
+### 11. A Background Job Runs Late or Not at All
+
+- **Root Cause**: The system decides when background work runs. Android may hold a ready job back for several minutes, and iOS starts timed jobs when it expects the app to be used. Nothing runs after a force stop on Android, or after the user swipes the app away on iOS, until the app is opened. The iOS simulator never starts timed background tasks.
+- **Solution**: Check `Background.getStatus()` for limits set by the user or the system, and `Background.history()` for failed runs. To make the system run a job now, see [Testing](/docs/background-jobs#testing).
+
+### 12. `NO_BACKGROUND_SCRIPT` or `TASK_NOT_FOUND`
+
+- **Root Cause**: A job names a JavaScript task, but the app was built without a background script, or the script registers no task with that name.
+- **Solution**: Set `background.entry` in `wefter.config.json`, register the task with `onTask` at the top level of that script, then run `wefter sync` and build again.

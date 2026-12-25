@@ -62,6 +62,8 @@ wefter run all --watch
 3. Installs and launches the application on your connected physical ADB device, Android emulator, or iOS Simulator.
 4. Any changes saved to your web UI (HTML, CSS, JS, Vue, React, Svelte) reflect **instantaneously** inside the mobile app without requiring native re-installation.
 
+The [background script](/docs/background-jobs#the-background-script) is the exception: it is bundled into the app, so run the command again after changing it.
+
 ### Terminal output and shortcuts
 
 Xcode, Gradle and `adb` output is kept out of your terminal. Each step shows a spinner with what the tool is doing right now (for example `Compiling Kotlin` or `Compiling ViewController.swift`), then a single `✔` line with how long it took. Messages from your dev server (Vite) are always shown.

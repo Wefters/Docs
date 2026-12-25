@@ -150,18 +150,19 @@ class WefterBridgeError extends Error {
 
 ### `WefterErrorCode` Reference Table
 
-| Code String           | Origin            | Description                                                                           | Recommended Handling                                                        |
-| --------------------- | ----------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `"TIMEOUT"`           | `@wefterjs/core`  | Call exceeded `timeoutMs` limit (default 10,000ms).                                   | Retry operation or inform user of delay.                                    |
-| `"ABORTED"`           | `@wefterjs/core`  | Call was cancelled by `AbortSignal`.                                                  | Handle clean cancellation state.                                            |
-| `"NO_BRIDGE"`         | `@wefterjs/core`  | Execution running outside native WebView (browser tab).                               | Check `isNativeBridgeAvailable()` or show browser fallback UI.              |
-| `"UNKNOWN_PLUGIN"`    | Native Dispatcher | Plugin name is not declared in `wefter.config.json`.                                  | Add plugin via `wefter add` and run `wefter sync`.                          |
-| `"INVALID_PAYLOAD"`   | Native Dispatcher | Native side failed to parse payload JSON parameters.                                  | Verify payload matches documented parameters.                               |
-| `"PLUGIN_THREW"`      | Native Dispatcher | Native Kotlin or Swift code threw an unhandled exception.                             | Inspect native logs for root cause traceback.                               |
-| `"PERMISSION_DENIED"` | Native Plugin     | Required Android or iOS runtime permission was denied.                                | Prompt user to grant permission in device settings.                         |
-| `"FORBIDDEN_ORIGIN"`  | Native Dispatcher | The calling page's origin may not use that plugin method (another site in an iframe). | Grant it with `frames.plugins`, or expose a method with `exposeToFrames()`. |
-| `"UNKNOWN_METHOD"`    | Native Plugin     | The plugin has no such method.                                                        | Check the plugin's version and method name.                                 |
-| `"UNKNOWN"`           | Either            | General catch-all error code.                                                         | Inspect `error.message` for detailed diagnostics.                           |
+| Code String                     | Origin             | Description                                                                           | Recommended Handling                                                                                                              |
+| ------------------------------- | ------------------ | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `"TIMEOUT"`                     | `@wefterjs/core`   | Call exceeded `timeoutMs` limit (default 10,000ms).                                   | Retry operation or inform user of delay.                                                                                          |
+| `"ABORTED"`                     | `@wefterjs/core`   | Call was cancelled by `AbortSignal`.                                                  | Handle clean cancellation state.                                                                                                  |
+| `"NO_BRIDGE"`                   | `@wefterjs/core`   | Execution running outside native WebView (browser tab).                               | Check `isNativeBridgeAvailable()` or show browser fallback UI.                                                                    |
+| `"UNKNOWN_PLUGIN"`              | Native Dispatcher  | Plugin name is not declared in `wefter.config.json`.                                  | Add plugin via `wefter add` and run `wefter sync`.                                                                                |
+| `"INVALID_PAYLOAD"`             | Native Dispatcher  | Native side failed to parse payload JSON parameters.                                  | Verify payload matches documented parameters.                                                                                     |
+| `"PLUGIN_THREW"`                | Native Dispatcher  | Native Kotlin or Swift code threw an unhandled exception.                             | Inspect native logs for root cause traceback.                                                                                     |
+| `"PERMISSION_DENIED"`           | Native Plugin      | Required Android or iOS runtime permission was denied.                                | Prompt user to grant permission in device settings.                                                                               |
+| `"FORBIDDEN_ORIGIN"`            | Native Dispatcher  | The calling page's origin may not use that plugin method (another site in an iframe). | Grant it with `frames.plugins`, or expose a method with `exposeToFrames()`.                                                       |
+| `"UNKNOWN_METHOD"`              | Native Plugin      | The plugin has no such method.                                                        | Check the plugin's version and method name.                                                                                       |
+| `"NOT_AVAILABLE_IN_BACKGROUND"` | `BackgroundBridge` | A background job called a plugin method that needs a screen.                          | Call it from the page, or use a [plugin that works in the background](/docs/background-jobs#plugins-that-work-in-the-background). |
+| `"UNKNOWN"`                     | Either             | General catch-all error code.                                                         | Inspect `error.message` for detailed diagnostics.                                                                                 |
 
 #### Error Catch Example
 

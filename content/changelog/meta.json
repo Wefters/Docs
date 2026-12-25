@@ -1,6 +1,6 @@
 {
   "title": "Changelog",
-  "pages": ["index", "---Project---", "core", "cli", "devtools"],
+  "pages": ["index", "---Project---", "core", "cli", "devtools", "plugins"],
   "root": true,
   "description": "Release history of the Wefter packages, from 1.0.0.",
   "icon": "History"

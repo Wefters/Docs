@@ -61,6 +61,10 @@ Format `5` added:
 - [`ios.backgroundTasks`](/plugin/background-tasks-and-notifications#5-ios-background-tasks)
 - [app lifecycle hooks](/plugin/app-lifecycle-hooks) in the native source (`onApplicationCreate`, `onTrimMemory`, `onConfigurationChanged` on Android; `appDidFinishLaunching`, `didReceiveRemoteNotification`, `performBackgroundTask`, `handleEventsForBackgroundURLSession` on iOS), found by scanning the source rather than declared
 
+Format `6` added:
+
+- [`backgroundMethods`](/plugin/background-tasks-and-notifications#6-methods-that-work-in-the-background), the methods background jobs may call with no screen
+
 `wefter plugin validate` fails a plugin that uses these with a lower `manifestVersion`, and `wefter create-plugin` starts new plugins at the newest format.
 
 ## `wefter`
