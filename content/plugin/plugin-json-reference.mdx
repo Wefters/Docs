@@ -38,6 +38,7 @@ It defines native permissions, Gradle/SPM package dependencies, ProGuard rules, 
 | `android.metaData`                         | Array of Objects         | Optional            | `[]`                         | Application-level `<meta-data>`. Needs `manifestVersion` 3. See [Android Meta-data and Queries](/plugin/android-meta-data-and-queries).                                                                      |
 | `android.queries`                          | Object                   | Optional            | `{}`                         | Apps to see on Android 11+ (`packages`, `intents`). Needs `manifestVersion` 3. See [Android Meta-data and Queries](/plugin/android-meta-data-and-queries).                                                   |
 | `methods`                                  | Array of Strings         | Optional            | `[]`                         | List of `@WefterMethod` function names implemented by native source files.                                                                                                                                   |
+| `backgroundMethods`                        | Array of Strings         | Optional            | `[]`                         | The `methods` that work with no screen, so background jobs may call them. Needs `manifestVersion` 6.                                                                                                         |
 | `hooks`                                    | Array of Strings         | Optional            | `[]`                         | List of `@WefterHook` signal names implemented by native source files.                                                                                                                                       |
 | `events`                                   | Array of Strings         | Optional            | `[]`                         | List of event names emitted by native plugin code (`emit`).                                                                                                                                                  |
 
@@ -163,6 +164,18 @@ Lists annotated methods implemented in native source files. `wefter plugin valid
 ```
 
 ---
+
+#### `backgroundMethods`
+
+Those of `methods` that work with no screen, so a background job (`@wefterjs/background`) may call them while the app is closed. Needs `manifestVersion` 6. See [Background Tasks & Notifications](/plugin/background-tasks-and-notifications#6-methods-that-work-in-the-background).
+
+```json
+{
+  "manifestVersion": 6,
+  "methods": ["get", "set", "pickFile"],
+  "backgroundMethods": ["get", "set"]
+}
+```
 
 ### 5. `ios.entitlements`
 

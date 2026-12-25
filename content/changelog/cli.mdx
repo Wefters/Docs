@@ -6,6 +6,18 @@ description: Changelog of @wefterjs/cli, including the bundled iOS and Android s
 
 Changes to `@wefterjs/cli`, including the iOS and Android shell templates it bundles. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- `background.entry` in `wefter.config.json`: `wefter sync` bundles the script with the app's background tasks for `@wefterjs/background`, and fails when the script is missing or doesn't compile.
+- `backgroundMethods` in `plugin.json`: the plugin methods that work with no screen, which background jobs may call. `wefter plugin validate` checks them. See [Background Tasks & Notifications](/plugin/background-tasks-and-notifications#6-methods-that-work-in-the-background).
+- `BackgroundBridge` in both shells, which calls those methods while the app is closed.
+
+### Changed
+
+- The `plugin.json` format is now version 6. Plugins using `backgroundMethods` must declare `"manifestVersion": 6`.
+
 ## [1.1.0-beta.0] - 2026-12-12
 
 Beta release. Install it with `npm i -D @wefterjs/cli@beta`.

@@ -9,6 +9,11 @@ description: Handling native Android WorkManager, iOS BGTaskScheduler, local not
 
 Mobile applications frequently require executing tasks in the background (e.g. background telemetry sync, periodic location updates) or pushing real-time notification events to JavaScript.
 
+<Callout>
+  To run jobs in an **app**, use `@wefterjs/background`: it schedules, retries and runs JavaScript with the app closed.
+  This page is for plugins that need native background code of their own.
+</Callout>
+
 This guide explains how Wefter plugins interface with Android `WorkManager`, iOS `BGTaskScheduler`, push notifications (FCM/APNs), and real-time hook streams (`emit`).
 
 ---
@@ -198,3 +203,25 @@ To test expiration, use `_simulateExpirationForTaskWithIdentifier:` the same way
 ### Silent pushes
 
 A push with `content-available: 1` wakes the app in the background. Override `didReceiveRemoteNotification` and add `remote-notification` to `UIBackgroundModes`. See [Silent pushes](/plugin/app-lifecycle-hooks#silent-pushes).
+
+---
+
+## 6. Methods that work in the background
+
+Background jobs can call your plugin while the app is closed, if you say which methods work with no screen:
+
+```json title="plugin.json"
+{
+  "manifestVersion": 6,
+  "methods": ["get", "set", "pickFile"],
+  "backgroundMethods": ["get", "set"]
+}
+```
+
+For these calls Wefter creates a second instance of your plugin, apart from the one the page uses:
+
+- On Android, `context` is the application context. Don't use `appActivity`, and extend `WefterPlugin`; `wefter plugin validate` checks this.
+- On iOS, `viewController` is `nil`.
+- Both instances can exist at once, so keep shared state in files, preferences or a `companion object` / `static`, not in fields.
+
+Any other method rejects with `NOT_AVAILABLE_IN_BACKGROUND`. Leave out methods that show something or ask the user for permission.

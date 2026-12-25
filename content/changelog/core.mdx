@@ -6,6 +6,12 @@ description: Changelog of @wefterjs/core.
 
 Changes to `@wefterjs/core`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- Plugins imported by a background script (`@wefterjs/background`) call native code directly, with no page. Methods that need a screen reject with `NOT_AVAILABLE_IN_BACKGROUND`.
+
 ## [1.0.1] - 2026-12-12
 
 ### Added
