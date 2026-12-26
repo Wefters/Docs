@@ -64,6 +64,8 @@ Format `5` added:
 Format `6` added:
 
 - [`backgroundMethods`](/plugin/background-tasks-and-notifications#6-methods-that-work-in-the-background), the methods background jobs may call with no screen
+- [`requires`](/plugin/plugin-json-reference#requires), the plugins this one can't work without
+- the `didReceiveNotificationResponse` [app lifecycle hook](/plugin/app-lifecycle-hooks#notification-taps-and-buttons) on iOS
 
 `wefter plugin validate` fails a plugin that uses these with a lower `manifestVersion`, and `wefter create-plugin` starts new plugins at the newest format.
 

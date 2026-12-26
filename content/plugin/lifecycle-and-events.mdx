@@ -88,4 +88,16 @@ emit("localNotifications:tap", data, hold = true)
 
 A held event waits in the app until the page's first `registerHook(name, …)` for it, which then receives it right away; later listeners don't get it again. Up to 20 events per name are kept, and they survive page reloads and web content crashes, but not the app's process ending.
 
+Add `persist` for an event that must also survive the app being closed, such as a button pressed on a notification. It is kept in a file for up to 7 days, until the page takes it:
+
+```kotlin
+emit("acme:action", data, hold = true, persist = true)
+```
+
+```swift
+emit("acme:action", data, hold: true, persist: true)
+```
+
+Code that runs with no plugin instance can use `EventInbox.hold(name, data, persist = true)` on Android and the class method `holdEvent(_:_:persist:)` on iOS.
+
 On the JavaScript side nothing changes: `registerHook` and plugin `on…` helpers receive held events like any other.

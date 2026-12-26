@@ -168,3 +168,13 @@ WefterBridgeError: [FORBIDDEN_ORIGIN] https://pay.example.com may not call clipb
 
 - **Root Cause**: A job names a JavaScript task, but the app was built without a background script, or the script registers no task with that name.
 - **Solution**: Set `background.entry` in `wefter.config.json`, register the task with `onTask` at the top level of that script, then run `wefter sync` and build again.
+
+### 13. A Notification Doesn't Appear
+
+- **Root Cause**: The user doesn't allow notifications, turned off the channel in Android's settings, or force stopped the app. Without `exact: true`, Android may also show a scheduled one several minutes late.
+- **Solution**: Check `Notifications.checkPermissions()`, and `getScheduled()` for its next time. See [Notifications](/docs/notifications#show-one-later).
+
+### 14. `PUSH_NOT_CONFIGURED`, or Push Messages Don't Arrive
+
+- **Root Cause**: `google-services.json` is missing or a placeholder, the iOS app has no push entitlement, or the server sends to the wrong Apple server: apps built from your Mac only accept messages from `api.sandbox.push.apple.com`.
+- **Solution**: Run [`wefter doctor`](/cli/doctor), which checks the files and entitlements of each environment, and send to the server that `environment` names. See [Push Notifications](/docs/push-notifications).

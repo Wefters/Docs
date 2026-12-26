@@ -13,6 +13,8 @@
     "app-configuration",
     "javascript-apis",
     "background-jobs",
+    "notifications",
+    "push-notifications",
     "---Advanced & Production---",
     "releasing-and-publishing",
     "ci-cd-pipelines",

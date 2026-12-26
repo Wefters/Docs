@@ -21,6 +21,7 @@ It defines native permissions, Gradle/SPM package dependencies, ProGuard rules, 
 | `manifestVersion`                          | Integer                  | Optional            | `1`                          | The `plugin.json` format the plugin is written for. See [Compatibility & Naming](/plugin/compatibility-and-naming).                                                                                          |
 | `wefter`                                   | Semver range             | Optional            | None                         | Wefter CLI versions the plugin works with, such as `">=1.0 <2"`. Sync fails outside it.                                                                                                                      |
 | `platforms`                                | Array of Strings         | Optional            | Every platform with a folder | `"android"` and/or `"ios"`: the platforms the plugin supports.                                                                                                                                               |
+| `requires`                                 | Array of Strings         | Optional            | `[]`                         | Bridge names of plugins this one can't work without. Needs `manifestVersion` 6.                                                                                                                              |
 | `permissions.android`                      | Array of Strings         | Optional            | `[]`                         | List of Android manifest permission constants (`android.permission.CAMERA`).                                                                                                                                 |
 | `permissions.ios`                          | `Record<string, string>` | Optional            | `{}`                         | Key-value pairs mapping iOS `Info.plist` usage keys to user prompt description strings.                                                                                                                      |
 | `nativeDependencies.android.gradle`        | Array                    | Optional            | `[]`                         | Gradle coordinates (`group:artifact:version`, or `group:artifact` with a platform) and `{ "platform": … }` BoMs. Platforms need `manifestVersion` 4. See [Native Dependencies](/plugin/native-dependencies). |
@@ -174,6 +175,18 @@ Those of `methods` that work with no screen, so a background job (`@wefterjs/bac
   "manifestVersion": 6,
   "methods": ["get", "set", "pickFile"],
   "backgroundMethods": ["get", "set"]
+}
+```
+
+#### `requires`
+
+Plugins, by their `name` in `plugin.json`, whose native code yours uses. `wefter sync` stops when the app doesn't have one and says which to add. List the package under `peerDependencies` too, so the package manager checks its version. Needs `manifestVersion` 6.
+
+```json
+{
+  "manifestVersion": 6,
+  "name": "push",
+  "requires": ["notifications"]
 }
 ```
 

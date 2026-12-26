@@ -1,0 +1,210 @@
+---
+title: Notifications
+icon: Bell
+description: Show and schedule notifications, add buttons, and open the right page when the user taps one, even if the app was closed.
+---
+
+## Overview
+
+`@wefterjs/notifications` shows notifications the app makes itself, now or later. It needs no server and no Firebase. For messages your server sends, add [`@wefterjs/push-notification`](/docs/push-notifications), which uses this plugin for the permission, taps and buttons.
+
+|                        | Notifications                          | Push                                         |
+| ---------------------- | -------------------------------------- | -------------------------------------------- |
+| Who decides to show it | The app, on the phone                  | Your server                                  |
+| Good for               | Reminders, alarms, "download finished" | Chat messages, orders, news                  |
+| Works offline          | Yes                                    | No; it arrives once the phone is online      |
+| Needs                  | Nothing else                           | A server, Firebase, and a paid Apple account |
+
+---
+
+## Installation and setup
+
+```bash
+wefter add @wefterjs/notifications
+wefter sync
+```
+
+Give Android an icon in `wefter.config.json`. Without one, `wefter sync` warns and uses a bell.
+
+```json
+{
+  "notifications": { "icon": "assets/notification.svg", "color": "#3366FF" }
+}
+```
+
+| Option        | Default       | Meaning                                                                                                |
+| ------------- | ------------- | ------------------------------------------------------------------------------------------------------ |
+| `icon`        | a bell        | Android: an SVG or PNG with a transparent background. Android draws only its shape, in one colour      |
+| `color`       | Android's own | Android: the colour behind the icon                                                                    |
+| `exactAlarms` | `false`       | Android: allows `exact: true`. Google Play only accepts it for apps such as alarm clocks and calendars |
+
+iOS shows the app's icon.
+
+## Ask for permission
+
+```ts
+import { Notifications } from "@wefterjs/notifications";
+
+if ((await Notifications.requestPermissions()) === "granted") {
+  // …
+}
+```
+
+Ask when the user turns on something that needs it, not at the first start: the phone asks only once or twice. After that the answer stays `denied`, and only the settings can change it; `Notifications.openSettings()` opens them. `checkPermissions()` returns `granted`, `denied` or `prompt` without asking.
+
+## Show one now
+
+```ts
+await Notifications.show({
+  id: "order-5",
+  title: "Order shipped",
+  body: "Arriving Tuesday",
+  link: "/orders/5",
+  data: { orderId: 5 },
+});
+```
+
+| Field        | Meaning                                                                                 |
+| ------------ | --------------------------------------------------------------------------------------- |
+| `title`      | Required                                                                                |
+| `body`       | The text below it                                                                       |
+| `id`         | Showing or scheduling the same id again replaces it. Made up when left out              |
+| `link`       | The page a tap opens. Only pages of the app, starting with one `/`                      |
+| `data`       | Your own values, handed back with the tap                                               |
+| `actions`    | A set of [buttons](#buttons)                                                            |
+| `image`      | A picture: a file of the web app such as `/images/parcel.png`, or a `file://` path      |
+| `group`      | Stacks notifications with the same group                                                |
+| `sound`      | `false` makes no sound                                                                  |
+| `foreground` | `"silent"` shows nothing while the app is open and only calls `onNotificationReceived`  |
+| `channel`    | Android: a [channel](#android-channels)                                                 |
+| `badge`      | iOS: the number on the app icon once it arrives. `Notifications.setBadge(0)` removes it |
+
+A notification can hold 64 KB in all.
+
+## Show one later
+
+```ts
+await Notifications.schedule({
+  id: "trial",
+  title: "Your trial ends today",
+  at: new Date(2027, 0, 5, 9),
+});
+
+await Notifications.schedule({
+  id: "water",
+  title: "Drink water",
+  repeat: { hour: 10, minute: 0, weekdays: [1, 2, 3, 4, 5] }, // 0 is Sunday; every day when left out
+});
+
+await Notifications.getScheduled();
+await Notifications.cancel(["water"]);
+```
+
+It works with the app closed and after a restart. A repeat follows the phone's clock: 10:00 stays 10:00 in another time zone.
+
+- **Android** shows it about then, usually within a few minutes and later on an idle phone. For the exact minute, set `exactAlarms`, let the user allow it with `openSettings("exactAlarms")`, and pass `exact: true`. Without the permission, `schedule` rejects with `EXACT_ALARM_DENIED`.
+- **iOS** is always on time but holds 64 notifications of an app. The plugin keeps the rest (`state: "waiting"`) and hands them over as room appears, when the app is opened or when iOS lets it run in the background.
+- After a force stop in Android's settings, nothing is shown until the app is opened again.
+
+## Taps
+
+```ts
+import { onNotificationTap } from "@wefterjs/notifications";
+
+onNotificationTap(({ id, data, link, source, launchedApp }) => {
+  // …
+});
+```
+
+A tap that started the app waits until you listen. A `link` also arrives as a [deep link](/docs/app-configuration/deep-links), so an app that handles `onDeepLink` opens the page without this event. `source` is `"push"` for messages from your server.
+
+## Buttons
+
+```ts
+await Notifications.setActions([
+  {
+    id: "message",
+    actions: [
+      { id: "reply", title: "Reply", input: { placeholder: "Message" } },
+      { id: "later", title: "Later" },
+      { id: "open", title: "Open", opensApp: true },
+    ],
+  },
+]);
+
+await Notifications.show({
+  title: "Ann",
+  body: "Coming tonight?",
+  actions: "message",
+  data: { chat: 1 },
+});
+```
+
+`setActions` replaces all earlier sets, so set them together at every start. A set has at most 3 buttons.
+
+```ts
+onNotificationAction(({ actionId, input, data }) => {
+  // …
+});
+```
+
+A button without `opensApp` works without opening the app. If the app is closed, the press is kept for up to a week and arrives when the app opens. To act on it at once, let a job of [`@wefterjs/background`](/docs/background-jobs) take it instead:
+
+```ts
+await Background.schedule({
+  id: "send-reply",
+  when: { on: "notificationAction" },
+  run: { task: "sendReply" },
+});
+```
+
+```ts
+// src/background.ts
+onTask("sendReply", async ({ event, signal }) => {
+  const { input, data } = event as { input: string; data: { chat: number } };
+  // fetch(…)
+});
+```
+
+While such a job exists, these buttons go to the job and not to the page. The job sees every button, so check `actionId`.
+
+## Notifications on screen
+
+```ts
+await Notifications.getShown(); // those the user can still see
+await Notifications.dismiss(["order-5"]);
+```
+
+## Android channels
+
+The user can silence or change each channel in the settings. Create yours at every start; notifications without one use a default channel.
+
+```ts
+await Notifications.createChannel({
+  id: "orders",
+  name: "Orders",
+  importance: "high",
+});
+```
+
+`importance` is `"high"` (slides in over other apps), `"default"` (sound), `"low"` (silent) or `"min"` (not in the status bar). Once a channel exists, only the user can raise it. iOS has no channels, so there these calls do nothing.
+
+## In background jobs
+
+`show`, `schedule`, `getScheduled`, `cancel`, `getShown`, `dismiss`, `setBadge` and `checkPermissions` work in a background script too.
+
+## Errors
+
+| Code                                                              | Meaning                                                   |
+| ----------------------------------------------------------------- | --------------------------------------------------------- |
+| `PERMISSION_DENIED`                                               | The user doesn't allow notifications, or wasn't asked yet |
+| `EXACT_ALARM_DENIED`                                              | Android doesn't allow the app exact times                 |
+| `UNKNOWN_CHANNEL`, `UNKNOWN_ACTIONS`                              | Call `createChannel` or `setActions` first                |
+| `INVALID_TITLE`, `INVALID_ID`, `INVALID_LINK`, `INVALID_IMAGE`, … | A mistake in the notification; the message names it       |
+| `NOTIFICATION_TOO_LARGE`                                          | More than 64 KB                                           |
+| `NOTIFICATIONS_ERROR`                                             | The system refused; see the message                       |
+
+## What `wefter sync` adds
+
+- Android: the `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED` permissions, `SCHEDULE_EXACT_ALARM` with `exactAlarms`, a receiver, and the icon and colour.
+- iOS: the `processing` background mode and one background task identifier, used to hand over waiting notifications.

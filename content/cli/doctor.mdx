@@ -47,6 +47,14 @@ All checks execute regardless of earlier failures. Diagnostic results are aggreg
 - **Command Line Tools**: Verifies Xcode command line tools path (`xcode-select -p`).
 - **iOS Simulator Devices**: Checks for available iOS simulators (`xcrun simctl list devices`).
 
+### Notification and Push Checks
+
+In a project that uses `@wefterjs/notifications` or `@wefterjs/push-notification`:
+
+- **Notification icon**: `notifications.icon` exists and has a transparent background; Android draws a filled image as a square. Warns when there is none.
+- **Firebase file** (each environment, with Push): `google-services.json` is listed in `nativeFiles` and contains the environment's application id. Warns about a placeholder.
+- **iOS push entitlement** (each environment, with Push): the app will be signed with `aps-environment`.
+
 ---
 
 ## Arguments & Options

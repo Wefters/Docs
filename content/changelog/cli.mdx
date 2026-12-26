@@ -13,10 +13,16 @@ Changes to `@wefterjs/cli`, including the iOS and Android shell templates it bun
 - `background.entry` in `wefter.config.json`: `wefter sync` bundles the script with the app's background tasks for `@wefterjs/background`, and fails when the script is missing or doesn't compile. See [Background Jobs](/docs/background-jobs).
 - `backgroundMethods` in `plugin.json`: the plugin methods that work with no screen, which background jobs may call. `wefter plugin validate` checks them. See [Background Tasks & Notifications](/plugin/background-tasks-and-notifications#6-methods-that-work-in-the-background).
 - `BackgroundBridge` in both shells, which calls those methods while the app is closed.
+- `notifications` in `wefter.config.json`: the icon and colour of Android notifications, and permission for exact alarms. See [Notifications](/docs/notifications).
+- `requires` in `plugin.json`: `wefter sync` stops when a plugin needs another plugin the app doesn't have. See [plugin.json](/plugin/plugin-json-reference#requires).
+- `wefter doctor` checks the notification icon, the Firebase file and the iOS push entitlement of each environment.
+- iOS: the `didReceiveNotificationResponse` app hook, for notification buttons pressed while the app is closed. See [App Lifecycle Hooks](/plugin/app-lifecycle-hooks#notification-taps-and-buttons).
+- Plugin events can be kept until the page takes them, even if the app is closed in between (`persist`). See [Held events](/plugin/lifecycle-and-events#held-events).
 
 ### Changed
 
-- The `plugin.json` format is now version 6. Plugins using `backgroundMethods` must declare `"manifestVersion": 6`.
+- The `plugin.json` format is now version 6. Plugins using `backgroundMethods`, `requires` or `didReceiveNotificationResponse` must declare `"manifestVersion": 6`.
+- iOS: `aps-environment` is `development` in builds from your Mac and `production` in builds for TestFlight and the App Store.
 - After the system ends the web page's process, the app reopens the page the user was on instead of the start page.
 
 ### Fixed

@@ -89,7 +89,7 @@ The app always wins. In `wefter.config.json`, a value replaces what plugins aske
 
 ## Push notifications: `aps-environment`
 
-Declare `"aps-environment": "development"`. When Xcode exports an archive for TestFlight or the App Store, it rewrites the value to `production` itself, so plugins don't need a production value.
+Declare `"aps-environment": "development"`, never `production`. `wefter sync` writes it as the build setting `WEFTER_PUSH_ENVIRONMENT`, which is `development` unless `wefter build` signs with a distribution profile (TestFlight, ad hoc or App Store); then it is `production`. With automatic signing, Xcode makes that change when it exports the archive. An app that sets `aps-environment` in its own `ios.entitlements` keeps that value.
 
 The App ID also needs the **Push Notifications** capability. With automatic signing, Xcode turns it on when it sees the entitlement. With manual signing, enable it for the App ID in your Apple Developer account and regenerate the provisioning profile.
 

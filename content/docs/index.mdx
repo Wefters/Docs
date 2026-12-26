@@ -66,6 +66,7 @@ During [`wefter sync`](/cli/sync), Wefter generates clean, disposable native she
 - **Single JS Codebase, Dual Platform Shells**: Write one frontend application; Wefter compiles target Android APKs and iOS `.app` bundles seamlessly.
 - **Explicit Plugin Declarations**: Plugins are declared in `wefter.config.json` via `wefter add` (which fetches version info from the npm registry) and fully validated at `wefter sync` time.
 - **Background Jobs**: Send requests and run JavaScript on a timer, on events or when the network returns, even while the app is closed. See [Background Jobs](/docs/background-jobs).
+- **Notifications and Push**: Show and schedule notifications, or send them from your server, with buttons that work while the app is closed. See [Notifications](/docs/notifications) and [Push Notifications](/docs/push-notifications).
 - **Disposable Project Generation**: `.wefter/native` is 100% generated from configuration. Eject anytime using [`wefter eject`](/cli/eject).
 
 ---
@@ -97,6 +98,16 @@ During [`wefter sync`](/cli/sync), Wefter generates clean, disposable native she
     title="Background Jobs"
     href="/docs/background-jobs"
     description="Requests, plugin calls and JavaScript tasks that run while the app is closed."
+  />
+  <Card
+    title="Notifications"
+    href="/docs/notifications"
+    description="Show and schedule notifications with buttons, and open the right page on a tap."
+  />
+  <Card
+    title="Push Notifications"
+    href="/docs/push-notifications"
+    description="Messages from your server through Apple and Firebase."
   />
   <Card
     title="Releasing & Production"

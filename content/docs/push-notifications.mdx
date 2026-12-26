@@ -1,0 +1,175 @@
+---
+title: Push Notifications
+icon: BellRing
+description: Send messages from your server through Apple's push service and Firebase, and handle them while the app is open, hidden or closed.
+---
+
+## Overview
+
+`@wefterjs/push-notification` gives each phone an address your server can send messages to. Your server talks to Apple and Google directly; Wefter runs no service in between.
+
+1. The app calls `Push.register()` and sends the address to your server.
+2. Your server sends a message to Apple (iOS) or Firebase (Android).
+3. The phone shows it. A tap opens the page in the message's `link`.
+
+---
+
+## Installation and setup
+
+```bash
+wefter add @wefterjs/notifications
+wefter add @wefterjs/push-notification
+```
+
+### Android
+
+1. Create a project in the [Firebase console](https://console.firebase.google.com) and add an Android app for each application id you build, including those of other environments.
+2. Download `google-services.json` and list it in `wefter.config.json`:
+
+   ```json
+   {
+     "nativeFiles": { "android": ["google-services.json"] }
+   }
+   ```
+
+3. For your server: Project settings → Service accounts → Generate new private key.
+
+### iOS
+
+1. You need a paid Apple Developer account. Turn on Push Notifications for your App ID.
+2. For your server: Certificates, Identifiers & Profiles → Keys → create a key with APNs turned on. Apple lets you download the `.p8` file once.
+
+`wefter sync` adds the entitlement. Builds from your Mac use Apple's `sandbox` server; builds for TestFlight and the App Store use `production`.
+
+Then run `wefter sync` and `wefter doctor`, which checks this setup.
+
+<Callout type="warn">
+  The service account and the `.p8` key let anyone send messages to your users. Keep them on your server: never in the
+  app or in Git. `google-services.json` holds no secret.
+</Callout>
+
+## Turn push on
+
+```ts
+import { Notifications } from "@wefterjs/notifications";
+import { onPushTarget, Push } from "@wefterjs/push-notification";
+
+async function turnOnPush() {
+  if ((await Notifications.requestPermissions()) !== "granted") return;
+  await saveOnServer(await Push.register());
+}
+
+onPushTarget(saveOnServer); // the address changed by itself
+```
+
+`register()` returns this phone's address:
+
+```ts
+{ provider: "apns", target: "8f3c…", environment: "sandbox" } // iOS
+{ provider: "fcm", target: "dYx7…" } // Android: a Firebase installation ID
+```
+
+Call it at every start once the user turned push on, as the address can change. Later calls are quick. It never asks the user; without the permission only silent messages arrive.
+
+`Push.unregister()` turns push off, for example at sign-out. Remove the address from your server too.
+
+## Send a message
+
+The same `wefter` part works on both platforms. `link`, `data` and `id` mean what they do in [Notifications](/docs/notifications#show-one-now).
+
+**iOS**, to `https://api.push.apple.com/3/device/<target>` (`api.sandbox.push.apple.com` for `sandbox`), with the headers `apns-topic: <bundle id>`, `apns-push-type: alert` and `apns-priority: 10`:
+
+```json
+{
+  "aps": {
+    "alert": { "title": "Order shipped", "body": "Arriving Tuesday" },
+    "sound": "default"
+  },
+  "wefter": { "id": "order-5", "link": "/orders/5", "data": { "orderId": 5 } }
+}
+```
+
+Buttons go into `aps.category`, a group into `aps.thread-id`, the number on the icon into `aps.badge`.
+
+**Android**, to `https://fcm.googleapis.com/v1/projects/<project id>/messages:send`. Firebase takes only text in `data`, so `wefter` is JSON in a string:
+
+```json
+{
+  "message": {
+    "fid": "<target>",
+    "notification": { "title": "Order shipped", "body": "Arriving Tuesday" },
+    "data": {
+      "wefter": "{\"id\":\"order-5\",\"link\":\"/orders/5\",\"data\":{\"orderId\":5}}"
+    },
+    "android": {
+      "priority": "HIGH",
+      "notification": { "channel_id": "orders", "tag": "order-5" }
+    }
+  }
+}
+```
+
+While the app is closed, Firebase draws this message itself and can't add buttons or groups. For those, leave out both `notification` parts and put `title`, `body`, `actions`, `group` and `channel` into `wefter`; the app draws it then.
+
+A server without a `wefter` part works too: values next to `aps`, or in Firebase's `data`, arrive as `data`, and `link` as the page.
+
+Forget an address when Apple answers `410`, or Firebase `404` with `UNREGISTERED`: the app was removed.
+
+A complete sender for both services in plain Node is in the [demo backend](https://github.com/Wefters/Demo-App/tree/master/backend/src/push).
+
+## Receive messages
+
+| The app is…                                  | A message with text                                                          | A silent message                |
+| -------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------- |
+| open                                         | `onPushMessage`, and shown unless you registered with `foreground: "silent"` | `onPushMessage` and `push` jobs |
+| hidden or closed                             | Shown                                                                        | `push` jobs                     |
+| force stopped (Android) or swiped away (iOS) | Android: nothing. iOS: shown                                                 | Nothing until the app is opened |
+
+```ts
+onPushMessage(({ title, body, data, link, silent }) => {
+  // only while the app is open
+});
+```
+
+A tap or button arrives in `onNotificationTap` and `onNotificationAction` of `@wefterjs/notifications`, with `source: "push"`.
+
+## Silent messages
+
+A silent message wakes the app without showing anything. A job of [`@wefterjs/background`](/docs/background-jobs) handles it:
+
+```ts
+await Background.schedule({
+  id: "sync-orders",
+  when: { on: "push" },
+  run: { task: "syncOrders" },
+});
+```
+
+The task gets `{ data, link }` as `event`. Messages with text never start jobs.
+
+- **iOS**: send `{ "aps": { "content-available": 1 }, "wefter": { … } }` with `apns-push-type: background` and `apns-priority: 5`. Apple delivers only a few an hour and may drop them, so use them to refresh content, never for something that must arrive.
+- **Android**: send only `data`, with priority `NORMAL`. Google lowers the priority of apps whose urgent messages show nothing.
+
+## Errors
+
+| Code                  | Meaning                                                                                            |
+| --------------------- | -------------------------------------------------------------------------------------------------- |
+| `PUSH_NOT_CONFIGURED` | Android: `google-services.json` is missing or a placeholder. iOS: the app has no push entitlement  |
+| `PUSH_UNAVAILABLE`    | The phone couldn't register: it is offline, has no Google Play services, or the service refused it |
+
+## Testing
+
+**iOS simulator**, without any keys:
+
+```bash
+xcrun simctl push booted com.example.app message.json
+```
+
+`message.json` is the iOS message above. The simulator doesn't deliver silent messages to the app; use a real iPhone.
+
+**Android emulator**: use an image with Google Play services and your own Firebase project.
+
+## What `wefter sync` adds
+
+- Android: Firebase Messaging, the Google Services Gradle plugin and a service. Firebase isn't contacted before `Push.register()`.
+- iOS: the `aps-environment` entitlement and the `remote-notification` background mode.

@@ -67,6 +67,8 @@ The first run is due at once. Call this at every app start if you like: a job th
 
 - `{ every: "1h" }`: again and again, every 15 minutes at the shortest.
 - `{ on: "appStart" }`, `"appForeground"`, `"appBackground"` or `"boot"` (Android only; iOS rejects with `UNSUPPORTED_TRIGGER`).
+- `{ on: "push" }`: a silent message from your server, with [`@wefterjs/push-notification`](/docs/push-notifications#silent-messages). The task gets `{ data, link }` as `event`.
+- `{ on: "notificationAction" }`: a notification button that doesn't open the app, with [`@wefterjs/notifications`](/docs/notifications#buttons). The task gets `{ id, actionId, input, data }`.
 - `{ on: "orderPaid" }`: an event of your own, started with `Background.trigger("orderPaid", { order: 42 })`.
 
 Times are milliseconds, or text such as `"30s"`, `"15m"`, `"1h"` or `"2d"`.
@@ -132,7 +134,7 @@ onTask<{ list: string }>("refreshFeed", async ({ data, signal }) => {
 
 ### Plugins that work in the background
 
-Storage, SecureStorage (values stored with `availableInBackground` while an iPhone is locked), Network, Device and Background itself. Other calls reject with `NOT_AVAILABLE_IN_BACKGROUND`. Plugin authors list theirs in [`backgroundMethods`](/plugin/background-tasks-and-notifications#6-methods-that-work-in-the-background).
+Storage, SecureStorage (values stored with `availableInBackground` while an iPhone is locked), Notifications, Network, Device and Background itself. Other calls reject with `NOT_AVAILABLE_IN_BACKGROUND`. Plugin authors list theirs in [`backgroundMethods`](/plugin/background-tasks-and-notifications#6-methods-that-work-in-the-background).
 
 A job can call one of these methods without a script: `run: { plugin: "storage", method: "set", payload: { … } }`.
 

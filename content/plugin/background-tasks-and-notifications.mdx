@@ -11,7 +11,9 @@ Mobile applications frequently require executing tasks in the background (e.g. b
 
 <Callout>
   To run jobs in an **app**, use [`@wefterjs/background`](/docs/background-jobs): it schedules, retries and runs
-  JavaScript with the app closed. This page is for plugins that need native background code of their own.
+  JavaScript with the app closed. For notifications, use [`@wefterjs/notifications`](/docs/notifications) and
+  [`@wefterjs/push-notification`](/docs/push-notifications). This page is for plugins that need native code of their
+  own.
 </Callout>
 
 This guide explains how Wefter plugins interface with Android `WorkManager`, iOS `BGTaskScheduler`, push notifications (FCM/APNs), and real-time hook streams (`emit`).
