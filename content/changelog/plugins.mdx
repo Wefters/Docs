@@ -6,27 +6,85 @@ description: Changelog of the official Wefter plugins.
 
 Changes to the official `@wefterjs/*` plugins. Each plugin has its own version. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [1.1.0] - 2026-12-28
+## 1.1.0 - 2026-12-28
 
-Every official plugin moves to 1.1.0. The new and background-capable plugins need `@wefterjs/cli` 1.1.0 or later, so update the CLI first.
+Three new plugins, secrets protected by a fingerprint or face, and four plugins that also work while the app is closed. Every official plugin moves to 1.1.0.
 
-### Added
+Update `@wefterjs/cli` to 1.1.0 first: Background, Notifications, Push Notification, Device, Network, Secure Storage and Storage need it. See [Updating to 1.1.0](/changelog#updating-to-110).
 
-- `@wefterjs/background`: a new plugin for jobs on a timer, on events or once, with requests, retries and background JavaScript. See [Background Jobs](/docs/background-jobs).
-- `@wefterjs/notifications`: a new plugin to show and schedule notifications, with buttons and taps. See [Notifications](/docs/notifications).
-- `@wefterjs/push-notification`: a new plugin for push messages through Apple and Firebase. See [Push Notifications](/docs/push-notifications).
-- `@wefterjs/background`: jobs can wait for a silent push (`push`) or a notification button (`notificationAction`).
-- `@wefterjs/biometric`: `setSecret`, `getSecret`, `hasSecret` and `removeSecret` keep a secret that the device releases only after a biometric check.
-- `@wefterjs/secure-storage`: `availableInBackground` makes a value readable while an iPhone is locked, for background jobs.
-- `@wefterjs/storage`, `@wefterjs/secure-storage`, `@wefterjs/network` and `@wefterjs/device` work in background jobs.
+### New plugins
 
-### Changed
+#### `@wefterjs/background`
 
-- Every plugin declares the Wefter versions and platforms it works with, and lists `@wefterjs/core` as a peer dependency.
-- `@wefterjs/secure-storage` on iOS: reading a value while the phone is locked rejects with `LOCKED`.
+Work that goes on while the app is closed. See [Background Jobs](/docs/background-jobs).
 
-### Fixed
+- Repeating jobs (`Background.schedule`), every 15 minutes at the shortest, and one-time jobs (`Background.enqueue`) that wait for the network.
+- A job sends an HTTP request, runs a task of the app's own background script, or calls another plugin.
+- Jobs can also start on an event: the app starting, opening or closing, the phone restarting (Android), a silent push, a notification button, or an event of your own (`Background.trigger`).
+- Conditions for the network and charging, a time limit, and new tries with a growing wait. Requests carry an `Idempotency-Key`, so a server can ignore repeats.
+- Requests can use a token from Secure Storage without saving it with the job.
+- `list`, `history`, `run` and `cancel` to follow and manage jobs, with the last 100 runs.
 
-- `@wefterjs/biometric` on Android: a second prompt while one is open rejects with `PROMPT_OPEN` instead of leaving a call without an answer.
-- `@wefterjs/clipboard` on iOS: the app stays responsive while the system asks to allow pasting.
-- `@wefterjs/network` on iOS: `getStatus` waits until the connection is known.
+#### `@wefterjs/notifications`
+
+Notifications the app makes itself. It needs no server and no Firebase. See [Notifications](/docs/notifications).
+
+- Show a notification now, or schedule it once or repeatedly. Schedules continue after the phone restarts.
+- Taps open a page of the app, also when the app was closed.
+- Buttons, with typed replies. A button can open the app or run a background job without opening it.
+- Pictures, groups, sounds, Android channels and the number on the iOS app icon.
+- Exact times on Android, when the app sets `exactAlarms` and the user allows it.
+- iOS holds only 64 notifications of an app; the plugin keeps the rest and hands them over as room appears.
+
+#### `@wefterjs/push-notification`
+
+Messages from your server, through Apple and Firebase, with no Wefter service in between. See [Push Notifications](/docs/push-notifications).
+
+- `Push.register()` returns the phone's address for your server, `onPushTarget` tells when it changes, and `Push.unregister()` turns push off.
+- `onPushMessage` tells the page about messages that arrive while the app is open. They can be shown or kept silent.
+- Taps, buttons and replies arrive through `@wefterjs/notifications`, which this plugin needs.
+- Silent messages can start a background job.
+
+### Changes in existing plugins
+
+#### `@wefterjs/biometric`
+
+- Added: `setSecret`, `getSecret`, `hasSecret` and `removeSecret` keep a secret, such as a sign-in token, that the device's secure hardware releases only after a biometric check. When the enrolled fingerprints or faces change, the secret is deleted and reading it rejects with `SECRET_INVALIDATED`.
+- Added: `isAvailable({ strongOnly: true })` tells whether secrets can be used on this phone.
+- Fixed on Android: a second prompt while one is open rejects with `PROMPT_OPEN`. Before, the first call never got an answer.
+- Fixed on Android: a prompt asked for while the app is in the background rejects with `USER_CANCELED` instead of hanging.
+
+#### `@wefterjs/secure-storage`
+
+- Added: `set` takes `availableInBackground`, which makes a value readable while an iPhone is locked, for background jobs. Values stored without it stay readable only while the phone is unlocked.
+- Added: `set`, `get` and `remove` work in background jobs.
+- Changed on iOS: reading a value while the phone is locked rejects with `LOCKED`, and other failed reads with `READ_FAILED`, so a stored value is not taken for a missing one.
+
+#### `@wefterjs/storage`
+
+- Added: all methods (`set`, `get`, `remove`, `clear` and `keys`) work in background jobs.
+
+#### `@wefterjs/network`
+
+- Added: `getStatus` works in background jobs.
+- Fixed on iOS: `getStatus` waits until the connection is known. Right after the app started it could give a wrong answer.
+
+#### `@wefterjs/device`
+
+- Added: `getInfo`, `getId`, `getBatteryInfo` and `getLanguageCode` work in background jobs.
+
+#### `@wefterjs/clipboard`
+
+- Fixed on iOS: the app stays responsive while the system asks to allow pasting. Before, it froze until the user answered.
+
+#### `@wefterjs/scanner`
+
+- Changed on iOS: the native view types have a `Scanner` prefix, so they can't clash with another plugin's. The JavaScript API is the same.
+
+#### All plugins
+
+- Each plugin declares the Wefter versions and platforms it works with, so `wefter sync` can stop before a build that wouldn't work.
+- `@wefterjs/core` is a peer dependency, so the app and all plugins share one copy. The app must list `@wefterjs/core` itself, as `wefter init` does.
+- Each plugin has the `wefter-plugin` keyword, so `wefter search` finds it.
+
+App, Browser, Dialog, Flash Light, Haptics, Screen and Share have no other changes.

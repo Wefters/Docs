@@ -6,13 +6,21 @@ description: Changelog of @wefterjs/core.
 
 Changes to `@wefterjs/core`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [1.1.0] - 2026-12-28
+## 1.1.0 - 2026-12-28
+
+Core now also works where there is no page, which background jobs need. Nothing changes for code that runs in the app's page.
 
 ### Added
 
-- Plugins imported by a background script (`@wefterjs/background`) call native code directly, with no page. Methods that need a screen reject with `NOT_AVAILABLE_IN_BACKGROUND`.
+- Background scripts: when `@wefterjs/background` runs an app's script while the app is closed, plugin calls go straight to native code. The same plugin imports work in the page and in the script.
+- The error code `NOT_AVAILABLE_IN_BACKGROUND`: a background script called a plugin method that needs the app's screen. The methods that work are listed in the plugin's `backgroundMethods`.
+- The platform and environment are known in a background script too, so checks for Android, iOS or `production` give the same answer as in the page.
 
-## [1.0.1] - 2026-12-12
+### Changed
+
+- Calling a plugin where there is neither a page nor a background script, such as during server rendering, rejects with `NO_BRIDGE` instead of failing because `window` is missing.
+
+## 1.0.1 - 2026-12-12
 
 ### Added
 
@@ -22,7 +30,7 @@ Changes to `@wefterjs/core`. Format: [Keep a Changelog](https://keepachangelog.c
 
 - `package.json` lists `./dist/internal/safe-area-vars.js` in `sideEffects`, so bundlers keep it.
 
-## [1.0.0] - 2026-11-29
+## 1.0.0 - 2026-11-29
 
 First official release. The `@wefter` scope was renamed to `@wefterjs` before it.
 
@@ -43,7 +51,3 @@ First official release. The `@wefter` scope was renamed to `@wefterjs` before it
 ### Changed
 
 - Published through a GitHub Actions workflow on Node.js 24.
-
-[1.1.0]: https://github.com/Wefters/Wefter/compare/v1.0.1...v1.1.0
-[1.0.1]: https://github.com/Wefters/Wefter/compare/v1.0.0...v1.0.1
-[1.0.0]: https://github.com/Wefters/Wefter/releases/tag/v1.0.0

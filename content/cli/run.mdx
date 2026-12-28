@@ -32,7 +32,7 @@ When invoked, `wefter run` executes the following sequence:
 1. **Platform & Target Resolution**:
    - For **Android**: Resolves active USB/emulator device via `adb devices`.
    - For **iOS**: Resolves target simulator via `xcrun simctl` (boots simulator if not already running).
-2. **Sync Freshness Check**: Verifies `.wefter/sync.marker`. Fails if the project has never been synced or if `wefter.config.json` was modified after the last sync.
+2. **Sync Freshness Check**: Verifies `.wefter/sync.marker`. Fails if the project has never been synced or if `wefter.config.json` was modified after the last sync. Without `--watch`, it warns when the web app was built after the last sync, because the app would open the older build.
 3. **Lifecycle Hook (`wefter:run:before`)**: Fires `wefter:run:before` script if declared in `package.json`.
 4. **Dev Server Initialization (`--watch`)**:
    - Resolves local LAN IP (`resolveLanIp`).
@@ -71,13 +71,13 @@ When invoked, `wefter run` executes the following sequence:
 
 ### Options (Flags)
 
-| Flag                 | Type    | Description                                                               | Default                          |
-| -------------------- | ------- | ------------------------------------------------------------------------- | -------------------------------- |
-| `--watch`            | Boolean | Starts a local Vite dev server and enables live hot reload on-device.     | `false`                          |
-| `--lan`              | Boolean | With `--watch`, force the app to connect via the machine's LAN IP instead of `adb reverse` (Android) or `localhost` (iOS Simulator). Not needed with `--device`, which already uses the LAN IP. | `false` |
-| `--env <name>`       | String  | Environment to run against (from `environments` in `wefter.config.json`). | `"development"`                  |
-| `--simulator <name>` | String  | **iOS only**: `xcrun simctl` device name or UDID to launch on.            | First available iPhone simulator |
-| `--device [name]`    | Boolean / String | **iOS only**: Run on a connected physical iOS device (optionally by name or UDID). Uses the LAN dev server automatically with `--watch`. | `false` |
+| Flag                 | Type             | Description                                                                                                                                                                                     | Default                          |
+| -------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| `--watch`            | Boolean          | Starts a local Vite dev server and enables live hot reload on-device.                                                                                                                           | `false`                          |
+| `--lan`              | Boolean          | With `--watch`, force the app to connect via the machine's LAN IP instead of `adb reverse` (Android) or `localhost` (iOS Simulator). Not needed with `--device`, which already uses the LAN IP. | `false`                          |
+| `--env <name>`       | String           | Environment to run against (from `environments` in `wefter.config.json`).                                                                                                                       | `"development"`                  |
+| `--simulator <name>` | String           | **iOS only**: `xcrun simctl` device name or UDID to launch on.                                                                                                                                  | First available iPhone simulator |
+| `--device [name]`    | Boolean / String | **iOS only**: Run on a connected physical iOS device (optionally by name or UDID). Uses the LAN dev server automatically with `--watch`.                                                        | `false`                          |
 
 ---
 

@@ -17,3 +17,35 @@ All notable changes to Wefter are recorded here, one page per package. The forma
 Each package is versioned on its own, so a release that changes only one package leaves the others at their earlier version. The iOS and Android shell templates are bundled into `@wefterjs/cli`, so shell changes appear in the CLI changelog and reach an app with `wefter sync`.
 
 Releases: 1.0.0 (2026-11-29), 1.0.1 (2026-12-06 for the CLI and Devtools, 2026-12-12 for Core), 1.0.2 and 1.0.3 (2026-12-12, CLI only), 1.1.0 (2026-12-28, Core, the CLI and all official plugins).
+
+## What's new in 1.1.0
+
+- **Background jobs**: send requests and run your own JavaScript while the app is closed. See [Background Jobs](/docs/background-jobs).
+- **Notifications**: show or schedule them, with buttons and typed replies. See [Notifications](/docs/notifications).
+- **Push notifications**: messages from your server through Apple and Firebase. See [Push Notifications](/docs/push-notifications).
+- **Community plugins**: anyone can publish a plugin, `wefter search` finds it, and you approve what it may do before it is added. See [What Is a Plugin](/plugin/what-is-a-plugin).
+- **Biometric secrets**: keep a token that only a fingerprint or face unlocks.
+- **Fewer frozen apps**: apps recover after being in the background, and reopen the page the user was on.
+
+The full lists are on the [CLI](/changelog/cli), [Core](/changelog/core) and [Plugins](/changelog/plugins) pages.
+
+## Updating to 1.1.0
+
+1. Update the CLI, core and all your `@wefterjs` plugins together:
+
+   ```bash
+   npm install -D @wefterjs/cli@latest
+   npm install @wefterjs/core@latest @wefterjs/app@latest @wefterjs/storage@latest
+   ```
+
+   Name the plugins your app uses in the second command.
+
+2. Sync once with `--update-lock`, because the plugin versions changed:
+
+   ```bash
+   npx wefter sync --update-lock
+   ```
+
+3. Commit `wefter.lock.json` and the new `wefter.capabilities.lock.json`, which records what each plugin may do. When a later update asks for more, sync asks you first. See [wefter.capabilities.lock.json](/cli/capability-lock).
+
+If you ejected the native projects, read the note about ejected projects under "Changed" in the [CLI changelog](/changelog/cli): some files have to be copied by hand.
