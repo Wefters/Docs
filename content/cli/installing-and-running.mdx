@@ -46,14 +46,6 @@ yarn add -D @wefterjs/cli
 bun add -d @wefterjs/cli
 ```
 
-### Beta releases
-
-Pre-releases, such as 1.1.0-beta.0 with community plugin support, are published under the `beta` tag. Install one by adding `@beta`:
-
-```bash
-pnpm add -D @wefterjs/cli@beta
-```
-
 ### Global install (the `wefter` command anywhere)
 
 A global install puts the `wefter` command on your `PATH`, so you can run `wefter init` in any folder without `npx`:
@@ -68,7 +60,7 @@ yarn global add @wefterjs/cli
 bun add -g @wefterjs/cli
 ```
 
-Add `@beta` (`npm install -g @wefterjs/cli@beta`) for the latest pre-release. A bare `wefter` always runs the global copy, even inside a project; `npx wefter` and package scripts run the version pinned in the project. See [Local and Global Installs](#local-and-global-installs).
+A bare `wefter` always runs the global copy, even inside a project; `npx wefter` and package scripts run the version pinned in the project. See [Local and Global Installs](#local-and-global-installs).
 
 ---
 
@@ -130,8 +122,6 @@ In a project where `@wefterjs/cli` is not installed yet, run the package by its 
 
 ```bash
 npx @wefterjs/cli init
-# or, for the beta
-npx @wefterjs/cli@beta init
 ```
 
 ```text
