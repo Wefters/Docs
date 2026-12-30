@@ -72,7 +72,7 @@ Wefter searches `pluginsDir` first for matching package names before falling bac
 
 Third-party native plugins frequently require API keys or configuration strings inside native manifest files (`AndroidManifest.xml` on Android or `Info.plist` on iOS).
 
-Instead of requiring developers to manually edit native files in `.wefter/native/`, plugins put `${KEY}` placeholders in their `plugin.json` manifest entries: intent filter `data`, a provider's `authorities`, and `metaData` values and resources ([Android Components](/plugin/android-components)):
+Instead of requiring developers to manually edit native files in `.wefter/native/`, plugins put `${KEY}` placeholders in their `plugin.json` manifest entries: intent filter `data`, a provider's `authorities`, and `metaData` values and resources ([Android Components](/plugin/plugin-json/android-components)):
 
 ```json title="plugin.json"
 {
@@ -102,7 +102,7 @@ During `wefter sync`, `@wefterjs/registry-codegen` substitutes `${MAPS_API_KEY}`
 
 ## Overriding Plugin Entitlements (`ios.entitlements`)
 
-Plugins can ask for iOS entitlements, such as `aps-environment` for push notifications ([iOS Entitlements](/plugin/ios-entitlements)). The app always has the last word: a value in `ios.entitlements` replaces the plugins' value for that key, and `null` removes the key. An environment's own `ios.entitlements` wins over the top-level one.
+Plugins can ask for iOS entitlements, such as `aps-environment` for push notifications ([iOS Entitlements](/plugin/plugin-json/ios-entitlements)). The app always has the last word: a value in `ios.entitlements` replaces the plugins' value for that key, and `null` removes the key. An environment's own `ios.entitlements` wins over the top-level one.
 
 ```json title="wefter.config.json"
 {
@@ -121,7 +121,7 @@ Setting a key here also settles a conflict between two plugins that ask for diff
 
 ## Overriding Plugin Info.plist Keys (`ios.infoPlist`)
 
-Plugins can add `Info.plist` keys of any type, such as `UIBackgroundModes` ([Info.plist Keys](/plugin/info-plist-keys)). A value in `ios.infoPlist` replaces the plugins' value for that key (and settles a conflict), and `null` removes the key. `Info.plist` is shared by all environments, so this is only allowed at the top level. Keys Wefter writes itself, such as `CFBundle*` or usage descriptions, are refused.
+Plugins can add `Info.plist` keys of any type, such as `UIBackgroundModes` ([Info.plist Keys](/plugin/plugin-json/info-plist-keys)). A value in `ios.infoPlist` replaces the plugins' value for that key (and settles a conflict), and `null` removes the key. `Info.plist` is shared by all environments, so this is only allowed at the top level. Keys Wefter writes itself, such as `CFBundle*` or usage descriptions, are refused.
 
 ```json title="wefter.config.json"
 {
@@ -131,7 +131,7 @@ Plugins can add `Info.plist` keys of any type, such as `UIBackgroundModes` ([Inf
 
 ## The App's Privacy Manifest (`ios.privacyManifest`)
 
-Plugins' privacy manifests are merged into the app's `PrivacyInfo.xcprivacy`. If the web app collects data or uses tracking domains itself, point `ios.privacyManifest` at a privacy manifest of the app's own, relative to the project. It is merged the same way ([Plugin Resources](/plugin/resources#privacy-manifests)).
+Plugins' privacy manifests are merged into the app's `PrivacyInfo.xcprivacy`. If the web app collects data or uses tracking domains itself, point `ios.privacyManifest` at a privacy manifest of the app's own, relative to the project. It is merged the same way ([Plugin Resources](/plugin/plugin-json/resources#privacy-manifests)).
 
 ```json title="wefter.config.json"
 {
@@ -141,7 +141,7 @@ Plugins' privacy manifests are merged into the app's `PrivacyInfo.xcprivacy`. If
 
 ## Gradle Platform Versions (`android.platformVersions`)
 
-Plugins can use Gradle platforms (BoMs) such as `com.google.firebase:firebase-bom` ([Native Dependencies](/plugin/native-dependencies)). Two plugins using different versions of one platform fail the sync. Choose the version in `android.platformVersions`, by `group:artifact`; it always wins:
+Plugins can use Gradle platforms (BoMs) such as `com.google.firebase:firebase-bom` ([Native Dependencies](/plugin/plugin-json/native-dependencies)). Two plugins using different versions of one platform fail the sync. Choose the version in `android.platformVersions`, by `group:artifact`; it always wins:
 
 ```json title="wefter.config.json"
 {
@@ -168,7 +168,7 @@ A plugin's extra Maven repository may need a login. Name the environment variabl
 
 ## Overriding Plugin Meta-data (`android.metaData`)
 
-Plugins can add application-level `<meta-data>` ([Android Meta-data and Queries](/plugin/android-meta-data-and-queries)). In `android.metaData`, `{ "value": … }` or `{ "resource": … }` replaces a plugin's element of that name (or adds one), and `null` leaves it out:
+Plugins can add application-level `<meta-data>` ([Android Meta-data and Queries](/plugin/plugin-json/android-meta-data-and-queries)). In `android.metaData`, `{ "value": … }` or `{ "resource": … }` replaces a plugin's element of that name (or adds one), and `null` leaves it out:
 
 ```json title="wefter.config.json"
 {

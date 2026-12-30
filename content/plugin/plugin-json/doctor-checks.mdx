@@ -1,0 +1,121 @@
+---
+title: Doctor Checks
+sidebarTitle: "Doctor Checks"
+icon: Stethoscope
+description: Declare non-executable wefter doctor diagnostics in plugin.json to verify native files, config assets, iOS entitlements, and Info.plist keys.
+---
+
+## Overview
+
+Many native SDKs fail at runtime—or silently misbehave—if the app developer forgets a configuration file (`google-services.json`), uses a placeholder file, or strips an iOS entitlement.
+
+Plugins can register declarative diagnostics in `plugin.json`'s `doctor` array (requires `"manifestVersion": 6`). `wefter doctor` runs them automatically when `wefter.config.json` is present, **without executing any third-party JavaScript**.
+
+```json title="plugin.json"
+{
+  "manifestVersion": 6,
+  "doctor": [
+    {
+      "type": "nativeFile",
+      "platform": "android",
+      "file": "google-services.json",
+      "label": "Firebase file",
+      "validator": "googleServices",
+      "fix": "download google-services.json from the Firebase console and add it to \"nativeFiles\": { \"android\": [...] }"
+    }
+  ]
+}
+```
+
+---
+
+## Check Types
+
+### 1. `nativeFile`
+
+Runs once per environment in `wefter.config.json`. Verifies that a file is listed in `nativeFiles.<platform>`, exists on disk, and optionally passes content validation.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `type` | `"nativeFile"` | Yes | Check kind. |
+| `platform` | `"android"` \| `"ios"` | Yes | Platform key under `nativeFiles`. |
+| `file` | `string` | Yes | Filename (matched by basename, e.g. `"google-services.json"`). |
+| `label` | `string` | Yes | Display prefix; output is `"<label> (<env>)"`. |
+| `validator` | `"json"` \| `"googleServices"` | No | Optional content validator. |
+| `fix` | `string` | No | Custom fix message shown if the file is missing from `nativeFiles`. |
+
+- **`validator: "json"`**: Confirms the file parses as valid JSON.
+- **`validator: "googleServices"`**: Confirms valid JSON, checks that `client[].client_info.android_client_info.package_name` includes the environment's `appId`, and emits a warning if `project_info.project_number` is all zeros (placeholder).
+
+---
+
+### 2. `configAsset`
+
+Runs once for the project. Verifies a string path in `wefter.config.json` (e.g. `"notifications.icon"`).
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `type` | `"configAsset"` | Yes | Check kind. |
+| `path` | `string` | Yes | Dotted path in `wefter.config.json` (e.g. `"notifications.icon"`). |
+| `label` | `string` | Yes | Display name in `wefter doctor` output. |
+| `rule` | `"transparentImage"` | No | Verifies the image is readable and has at least one transparent pixel (Android notification icons). |
+| `missingWarning` | `string` | No | If set and the config path is omitted, reports a non-fatal warning instead of failing. |
+| `fix` | `string` | No | Fix hint when the config path is missing or fails validation. |
+
+```json title="plugin.json"
+{
+  "manifestVersion": 6,
+  "doctor": [
+    {
+      "type": "configAsset",
+      "path": "notifications.icon",
+      "label": "Notification icon",
+      "rule": "transparentImage",
+      "missingWarning": "none, so Android shows a bell; set \"notifications.icon\" to a PNG or SVG of your icon's shape on a transparent background",
+      "fix": "use a PNG or SVG of your icon's shape on a transparent background"
+    }
+  ]
+}
+```
+
+---
+
+### 3. `entitlement`
+
+Runs once per environment in `wefter.config.json`. Verifies that an iOS entitlement key is present after merging all iOS plugins' `ios.entitlements` with the app's top-level and per-environment `ios.entitlements` overrides.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `type` | `"entitlement"` | Yes | Check kind. |
+| `key` | `string` | Yes | Apple entitlement key (e.g. `"aps-environment"`). |
+| `label` | `string` | Yes | Display prefix; output is `"<label> (<env>)"`. |
+| `detail` | `string` | No | Passing detail line. `{bundleId}` is replaced with the environment's iOS bundle ID. |
+| `fix` | `string` | No | Fix hint when the entitlement is missing or nulled out by the app. |
+
+```json title="plugin.json"
+{
+  "manifestVersion": 6,
+  "doctor": [
+    {
+      "type": "entitlement",
+      "key": "aps-environment",
+      "label": "iOS push entitlement",
+      "detail": "the App ID {bundleId} also needs Push Notifications turned on in the Apple Developer account",
+      "fix": "remove \"aps-environment\": null from \"ios.entitlements\" in wefter.config.json"
+    }
+  ]
+}
+```
+
+---
+
+### 4. `infoPlistKey`
+
+Runs once per environment. Verifies that a key is present in the merged `Info.plist` keys (combining all iOS plugins' `ios.infoPlist` and the app's `ios.infoPlist` overrides).
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `type` | `"infoPlistKey"` | Yes | Check kind. |
+| `key` | `string` | Yes | `Info.plist` key name. |
+| `label` | `string` | Yes | Display prefix; output is `"<label> (<env>)"`. |
+| `fix` | `string` | No | Fix hint when the key is missing. |

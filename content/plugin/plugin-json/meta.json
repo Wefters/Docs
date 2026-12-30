@@ -1,0 +1,20 @@
+{
+  "title": "plugin.json",
+  "pages": [
+    "index",
+    "compatibility-and-naming",
+    "native-dependencies",
+    "required-files",
+    "android-components",
+    "android-meta-data-and-queries",
+    "ios-entitlements",
+    "info-plist-keys",
+    "ios-background-tasks",
+    "methods-hooks-events",
+    "background-runners",
+    "doctor-checks",
+    "resources"
+  ],
+  "collapsible": true,
+  "icon": "FileBraces"
+}

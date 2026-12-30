@@ -6,7 +6,7 @@ description: Which parts of the native shell plugins may build on, how they foll
 
 ## Overview
 
-Plugins compile against the shell's native classes. Those classes are a public API: Wefter changes them by [semver](https://semver.org), so a plugin's [`wefter` range](/plugin/compatibility-and-naming#wefter) keeps meaning what it says.
+Plugins compile against the shell's native classes. Those classes are a public API: Wefter changes them by [semver](https://semver.org), so a plugin's [`wefter` range](/plugin/plugin-json/compatibility-and-naming#wefter) keeps meaning what it says.
 
 - **Patch and minor versions** don't remove or change anything below. Minor versions may add members.
 - **Breaking changes** to these classes only come with a new major version of the CLI.

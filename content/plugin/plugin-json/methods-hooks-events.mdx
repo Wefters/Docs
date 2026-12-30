@@ -1,0 +1,57 @@
+---
+title: Methods, Hooks, Events & Requires
+sidebarTitle: "Methods, Hooks & Requires"
+icon: Code2
+description: Declare bridge methods, @WefterHook signals, emitted events, and plugin dependencies in plugin.json.
+---
+
+## Overview
+
+`plugin.json` acts as the contract between your TypeScript API, your Kotlin/Swift native classes, and the Wefter CLI:
+
+- **`methods`**: Native `@WefterMethod` functions exposed to JavaScript.
+- **`hooks`**: `@WefterHook` lifecycle signals implemented in native code.
+- **`events`**: Event names emitted from native code via `emit(name, payload)`.
+- **`requires`**: Bridge names of other Wefter plugins that must also be installed in the app.
+
+```json title="plugin.json"
+{
+  "name": "acme-push",
+  "manifestVersion": 6,
+  "requires": ["notifications"],
+  "methods": ["register", "unregister"],
+  "hooks": [],
+  "events": ["acme-push:target", "acme-push:message"]
+}
+```
+
+---
+
+## `methods`
+
+Lists every `@WefterMethod` implemented by your Kotlin and Swift plugin classes.
+
+- `wefter plugin validate` and `wefter sync` parse your `android/*.kt` and `ios/*.swift` sources and **fail** if `methods` does not match the methods extracted from native code (reporting missing or undeclared methods).
+- See [Wefter Method](/plugin/wefter-method) for the Kotlin and Swift signatures.
+- If some of these methods also work when the app is closed (no WebView), list them in [`backgroundMethods`](/plugin/plugin-json/background-runners#1-backgroundmethods-calling-plugins-from-background-jobs).
+
+---
+
+## `hooks`
+
+Lists `@WefterHook` methods implemented by your plugin. See [Wefter Hook](/plugin/wefter-hook) for details.
+
+---
+
+## `events`
+
+Lists the event names your plugin emits to JavaScript via `emit(eventName, data)` (subscribed to on the JS side with `registerHook` / `addListener`). See [Lifecycle & Events](/plugin/lifecycle-and-events).
+
+---
+
+## `requires`
+
+Lists bridge names (`name` in `plugin.json`) of other plugins that this plugin depends on at runtime (requires `"manifestVersion": 6`).
+
+- During `wefter sync`, if a required plugin is not installed in the app's `wefter.config.json`, sync fails with a clear message telling the developer to add the missing plugin.
+- Circular `requires` chains are detected and rejected.

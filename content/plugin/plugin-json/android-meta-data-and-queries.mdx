@@ -34,7 +34,7 @@ Two more parts of `AndroidManifest.xml` that plugins often need:
 | `android.queries.packages` | `string[]`                              | `[]`    | Package names of apps to see, such as `com.example.wallet`.                            |
 | `android.queries.intents`  | `Array<{ action, categories?, data? }>` | `[]`    | Intents whose handlers to see. `data` takes the same attributes as an intent filter's. |
 
-Both need `"manifestVersion": 3` or later, and an `android/` folder. Component-level `metaData` (inside a service or provider) is described in [Android Components](/plugin/android-components).
+Both need `"manifestVersion": 3` or later, and an `android/` folder. Component-level `metaData` (inside a service or provider) is described in [Android Components](/plugin/plugin-json/android-components).
 
 ---
 
@@ -99,4 +99,26 @@ The app always wins. In `wefter.config.json`, `android.metaData` replaces a plug
     }
   }
 }
+```
+
+---
+
+## `android.usesNotificationIcon`
+
+Plugins that post Android notifications or handle FCM messages can set `"android": { "usesNotificationIcon": true }` (requires `"manifestVersion": 6`; also triggered automatically when the plugin requests `android.permission.POST_NOTIFICATIONS`).
+
+During `wefter sync`, Wefter generates `@drawable/wefter_notification_icon` and `@color/wefter_notification_color` from `notifications.icon` / `notifications.color` in `wefter.config.json` (falling back to a default bell icon and neutral grey if unconfigured), which your plugin's `android.metaData` or notification builder can reference:
+
+```json title="plugin.json"
+{
+  "manifestVersion": 6,
+  "android": {
+    "usesNotificationIcon": true,
+    "metaData": [
+      { "name": "com.google.firebase.messaging.default_notification_icon", "resource": "@drawable/wefter_notification_icon" },
+      { "name": "com.google.firebase.messaging.default_notification_color", "resource": "@color/wefter_notification_color" }
+    ]
+  }
+}
+```
 ```

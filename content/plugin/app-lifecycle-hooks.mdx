@@ -65,7 +65,7 @@ The first parameter must be an `Application`: a function named `onTrimMemory(lev
 
 A plugin doesn't need any `@WefterMethod` to use hooks. A plugin class that extends `WefterPlugin` is created and registered whether or not it has methods.
 
-**Silent pushes and background work** don't need a Wefter hook on Android. Your plugin's own `FirebaseMessagingService` receives pushes (declare it as a `service` in [`android.manifestEntries`](/plugin/android-components)), and WorkManager workers run from WorkManager, which declares its own components through manifest merging. Both run in a process where `onApplicationCreate` has already run, so an SDK you start there is ready for them. See [Background Tasks & Notifications](/plugin/background-tasks-and-notifications).
+**Silent pushes and background work** don't need a Wefter hook on Android. Your plugin's own `FirebaseMessagingService` receives pushes (declare it as a `service` in [`android.manifestEntries`](/plugin/plugin-json/android-components)), and WorkManager workers run from WorkManager, which declares its own components through manifest merging. Both run in a process where `onApplicationCreate` has already run, so an SDK you start there is ready for them. See [Background Tasks & Notifications](/plugin/background-tasks-and-notifications).
 
 ---
 
@@ -99,7 +99,7 @@ final class AcmeAnalyticsPlugin: WefterPlugin {
 
 ### Silent pushes
 
-A push with `content-available: 1` wakes the app in the background and calls `didReceiveRemoteNotification` on every plugin. iOS only does that when `UIBackgroundModes` contains `remote-notification`, so add it with [`ios.infoPlist`](/plugin/info-plist-keys); `wefter plugin validate` warns when a plugin overrides the hook without it.
+A push with `content-available: 1` wakes the app in the background and calls `didReceiveRemoteNotification` on every plugin. iOS only does that when `UIBackgroundModes` contains `remote-notification`, so add it with [`ios.infoPlist`](/plugin/plugin-json/info-plist-keys); `wefter plugin validate` warns when a plugin overrides the hook without it.
 
 Return `true` when the push is yours, and call `completion` once you're done, within about 30 seconds. Return `false` to leave it to other plugins, without calling `completion`. When every plugin that took the push has called back, the app tells iOS `.newData` if any got new data, otherwise `.failed` if any failed, otherwise `.noData`.
 

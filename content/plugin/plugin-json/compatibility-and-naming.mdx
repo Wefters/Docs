@@ -42,16 +42,16 @@ The plugin needs a newer Wefter CLI: update @wefterjs/cli.
 
 Each field's page says which format version it needs. Fields without a note work with format `1`. Format `2` added:
 
-- [`ios.entitlements`](/plugin/ios-entitlements)
-- [`service`, `receiver` and `provider` entries, and `metaData`](/plugin/android-components) in `android.manifestEntries`
+- [`ios.entitlements`](/plugin/plugin-json/ios-entitlements)
+- [`service`, `receiver` and `provider` entries, and `metaData`](/plugin/plugin-json/android-components) in `android.manifestEntries`
 
 Format `3` added:
 
-- [`ios.infoPlist`](/plugin/info-plist-keys)
-- [`android.metaData` and `android.queries`](/plugin/android-meta-data-and-queries)
-- [the `resources/` folder](/plugin/resources), found by folder rather than declared
+- [`ios.infoPlist`](/plugin/plugin-json/info-plist-keys)
+- [`android.metaData` and `android.queries`](/plugin/plugin-json/android-meta-data-and-queries)
+- [the `resources/` folder](/plugin/plugin-json/resources), found by folder rather than declared
 
-Format `4` added, all in [`nativeDependencies`](/plugin/native-dependencies):
+Format `4` added, all in [`nativeDependencies`](/plugin/plugin-json/native-dependencies):
 
 - `{ "platform": … }` entries (BoMs) in `android.gradle`
 - `android.aars`, `android.repositories` and `ios.xcframeworks`
@@ -63,8 +63,10 @@ Format `5` added:
 
 Format `6` added:
 
-- [`backgroundMethods`](/plugin/background-tasks-and-notifications#6-methods-that-work-in-the-background), the methods background jobs may call with no screen
-- [`requires`](/plugin/plugin-json-reference#requires), the plugins this one can't work without
+- [`backgroundMethods` and `backgroundRunner`](/plugin/plugin-json/background-runners) (`{ "runtime", "ready" }` entrypoints for background-runner plugins)
+- [`doctor`](/plugin/plugin-json/doctor-checks) (declarative `wefter doctor` checks: `nativeFile`, `entitlement`, `configAsset`, `infoPlistKey`)
+- `android.usesNotificationIcon` (opts into generating `wefter_notification_icon` / `wefter_notification_color`)
+- [`requires`](/plugin/plugin-json#requires), the bridge names of other plugins this one depends on
 - the `didReceiveNotificationResponse` [app lifecycle hook](/plugin/app-lifecycle-hooks#notification-taps-and-buttons) on iOS
 
 `wefter plugin validate` fails a plugin that uses these with a lower `manifestVersion`, and `wefter create-plugin` starts new plugins at the newest format.
@@ -114,7 +116,7 @@ class AcmeScannerOverlay { /* … */ }   // not: class Overlay
 private class Helper                     // private types can't clash, any name is fine
 ```
 
-Resource names follow the same rule (`acme_scanner_beep.ogg`, `AcmeScannerIcon`): see [Plugin Resources](/plugin/resources). `wefter plugin validate` warns about top-level types without the prefix. Nested types and `private` / `fileprivate` types are never checked, since they can't clash with another plugin's.
+Resource names follow the same rule (`acme_scanner_beep.ogg`, `AcmeScannerIcon`): see [Plugin Resources](/plugin/plugin-json/resources). `wefter plugin validate` warns about top-level types without the prefix. Nested types and `private` / `fileprivate` types are never checked, since they can't clash with another plugin's.
 
 <Callout type="warn">
   Sync can only check plugins against each other, not against your future users' other plugins. A generic name that

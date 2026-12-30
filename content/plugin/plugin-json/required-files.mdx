@@ -1,0 +1,46 @@
+---
+title: Required Files
+sidebarTitle: "Required Files"
+icon: FileCheck
+description: Declare app-supplied native configuration files like google-services.json and GoogleService-Info.plist in plugin.json.
+---
+
+## Overview
+
+Some native SDKs read a configuration file directly from the app's native project rather than taking options from JavaScript—for example Firebase's `google-services.json` on Android or `GoogleService-Info.plist` on iOS.
+
+List those filenames under `requiredFiles` in `plugin.json` so `wefter sync` verifies every environment provides them via `nativeFiles` in `wefter.config.json` before building.
+
+```json title="plugin.json"
+{
+  "name": "acme-push",
+  "manifestVersion": 6,
+  "requiredFiles": {
+    "android": ["google-services.json"],
+    "ios": ["GoogleService-Info.plist"]
+  }
+}
+```
+
+---
+
+## Fields
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `requiredFiles.android` | `string[]` | `[]` | Basenames of files the app must provide in `nativeFiles.android` for each environment. |
+| `requiredFiles.ios` | `string[]` | `[]` | Basenames of files the app must provide in `nativeFiles.ios` for each environment. |
+
+---
+
+## How `wefter sync` Validates `requiredFiles`
+
+1. For each environment in `wefter.config.json` (plus top-level `nativeFiles`), `wefter sync` resolves the files configured for Android and iOS.
+2. It matches by **basename** (so `"config/dev/google-services.json"` satisfies `"google-services.json"`).
+3. If any required file is missing for an environment, `wefter sync` stops before modifying native projects and tells the developer which file and environment are missing.
+
+---
+
+## Pairing with `doctor` Checks
+
+`requiredFiles` enforces file presence during `wefter sync`. To also validate file contents (such as checking that `google-services.json` matches each environment's `appId` or isn't a placeholder) during `wefter doctor`, add a [`nativeFile` doctor check](/plugin/plugin-json/doctor-checks#1-nativefile).

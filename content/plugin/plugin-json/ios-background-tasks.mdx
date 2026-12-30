@@ -1,0 +1,46 @@
+---
+title: iOS Background Tasks
+sidebarTitle: "iOS Background Tasks"
+icon: Clock
+description: Declare BGTaskScheduler identifiers in plugin.json so wefter sync registers them in Info.plist and AppDelegate.
+---
+
+## Overview
+
+On iOS, background refresh and processing tasks use Apple's `BGTaskScheduler`. Every task identifier must be:
+
+1. Listed in `Info.plist` under `BGTaskSchedulerPermittedIdentifiers`.
+2. Registered at app launch inside `application(_:didFinishLaunchingWithOptions:)`.
+
+Declare those identifiers in `ios.backgroundTasks` in `plugin.json` (requires `"manifestVersion": 5` or later) and `wefter sync` wires both automatically.
+
+```json title="plugin.json"
+{
+  "name": "acme-sync",
+  "manifestVersion": 5,
+  "ios": {
+    "backgroundTasks": ["dev.acme.sync.refresh", "dev.acme.sync.processing"],
+    "infoPlist": {
+      "UIBackgroundModes": ["fetch", "processing"]
+    }
+  }
+}
+```
+
+---
+
+## Fields & Rules
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `ios.backgroundTasks` | `string[]` | `[]` | Unique `BGTaskScheduler` task identifiers handled by the plugin's `performBackgroundTask`. Needs `manifestVersion` 5. |
+
+- **Unique across the plugin**: Duplicate identifiers inside `ios.backgroundTasks` fail schema validation.
+- **Unique across the app**: If two installed plugins declare the same task identifier, `wefter sync` fails naming both plugins.
+- **Native handler**: Implement `override class func performBackgroundTask(_ task: BGTask) throws` on your `WefterPlugin` subclass in `ios/`. See [App Lifecycle Hooks](/plugin/app-lifecycle-hooks).
+
+---
+
+## App Overrides
+
+If the app removes `BGTaskSchedulerPermittedIdentifiers` in `wefter.config.json` (`"ios": { "infoPlist": { "BGTaskSchedulerPermittedIdentifiers": null } }`), `wefter sync` omits the task from `GeneratedRegistry.swift` and emits a warning.

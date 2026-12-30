@@ -82,9 +82,11 @@ subscription.remove();
 
 A notification plugin's native SDK needs a few things declared in `plugin.json`, which `wefter sync` writes into the app:
 
-- **iOS push**: the `aps-environment` entitlement. Without it, `registerForRemoteNotifications()` always fails. See [iOS Entitlements](/plugin/ios-entitlements).
+- **iOS push**: the `aps-environment` entitlement. Without it, `registerForRemoteNotifications()` always fails. See [iOS Entitlements](/plugin/plugin-json/ios-entitlements).
 - **Android push (FCM)**: a `service` entry for your `FirebaseMessagingService` subclass, with the `com.google.firebase.MESSAGING_EVENT` intent filter, plus Firebase's Gradle dependency, Google Services Gradle plugin and `google-services.json` in `requiredFiles`.
-- **Android local notifications**: a `receiver` entry for alarms, and one for `android.intent.action.BOOT_COMPLETED` with the `RECEIVE_BOOT_COMPLETED` permission, so scheduled notifications survive a reboot. See [Android Components](/plugin/android-components).
+- **Android local notifications**: a `receiver` entry for alarms, and one for `android.intent.action.BOOT_COMPLETED` with the `RECEIVE_BOOT_COMPLETED` permission, so scheduled notifications survive a reboot. Set `"android": { "usesNotificationIcon": true }` (or declare `android.permission.POST_NOTIFICATIONS`) so `wefter sync` generates `@drawable/wefter_notification_icon` and `@color/wefter_notification_color`. See [Android Components](/plugin/plugin-json/android-components).
+- **Doctor diagnostics**: declare `doctor` checks in `plugin.json` (e.g. `configAsset` for `notifications.icon`, `nativeFile` for `google-services.json`, `entitlement` for `aps-environment`) so `wefter doctor` verifies the app's setup automatically.
+- **Background script runner**: if your plugin executes the app's `background.entry` script, declare `"backgroundRunner": { "runtime": "...", "ready": "..." }` so `wefter sync` bundles the script with your runtime.
 
 ```json title="plugin.json"
 {
@@ -151,7 +153,7 @@ List your task identifiers in `ios.backgroundTasks`, and add the background mode
 
 `wefter sync` then:
 
-- adds the identifiers to `BGTaskSchedulerPermittedIdentifiers`, combined with the other plugins' (see [Info.plist Keys](/plugin/info-plist-keys));
+- adds the identifiers to `BGTaskSchedulerPermittedIdentifiers`, combined with the other plugins' (see [Info.plist Keys](/plugin/plugin-json/info-plist-keys));
 - writes them into `GeneratedRegistry.swift`, and `PluginHost` registers each one at launch with your plugin's `performBackgroundTask`.
 
 Start identifiers with your own reverse domain: two plugins declaring the same identifier fail the sync, naming both. An app can keep a task from being registered by removing it from `BGTaskSchedulerPermittedIdentifiers` with its own `ios.infoPlist` override; sync warns that the task is left out.

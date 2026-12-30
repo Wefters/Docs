@@ -33,11 +33,11 @@ When a plugin update asks for something new, `wefter sync` stops before it chang
 | Capability                                              | From                                                                                       |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | `Android permission`, `iOS permission`                  | `permissions` in `plugin.json`                                                             |
-| `iOS entitlement`                                       | [`ios.entitlements`](/plugin/ios-entitlements)                                             |
-| `iOS background mode`, `iOS Info.plist key`             | [`ios.infoPlist`](/plugin/info-plist-keys)                                                 |
-| `Android activity/service/receiver/provider`            | [`android.manifestEntries`](/plugin/android-components), marked `(exported)` when it is    |
-| `Android sees app`, `Android sees apps handling`        | [`android.queries`](/plugin/android-meta-data-and-queries)                                 |
-| `Maven repository`, `Gradle plugin`, `Prebuilt library` | [`nativeDependencies`](/plugin/native-dependencies)                                        |
+| `iOS entitlement`                                       | [`ios.entitlements`](/plugin/plugin-json/ios-entitlements)                                             |
+| `iOS background mode`, `iOS Info.plist key`             | [`ios.infoPlist`](/plugin/plugin-json/info-plist-keys)                                                 |
+| `Android activity/service/receiver/provider`            | [`android.manifestEntries`](/plugin/plugin-json/android-components), marked `(exported)` when it is    |
+| `Android sees app`, `Android sees apps handling`        | [`android.queries`](/plugin/plugin-json/android-meta-data-and-queries)                                 |
+| `Maven repository`, `Gradle plugin`, `Prebuilt library` | [`nativeDependencies`](/plugin/plugin-json/native-dependencies)                                        |
 | `Android app hook`, `iOS app hook`                      | [app lifecycle hooks](/plugin/app-lifecycle-hooks) in the plugin's source                  |
 | `iOS background task`                                   | [`ios.backgroundTasks`](/plugin/background-tasks-and-notifications#5-ios-background-tasks) |
 

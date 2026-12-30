@@ -47,13 +47,13 @@ All checks execute regardless of earlier failures. Diagnostic results are aggreg
 - **Command Line Tools**: Verifies Xcode command line tools path (`xcode-select -p`).
 - **iOS Simulator Devices**: Checks for available iOS simulators (`xcrun simctl list devices`).
 
-### Notification and Push Checks
+### Plugin Diagnostics (`doctor` in `plugin.json`)
 
-In a project that uses `@wefterjs/notifications` or `@wefterjs/push-notification`:
+When `wefter.config.json` is present in `projectDir`, `wefter doctor` also runs any declarative checks declared in installed plugins' `plugin.json` `"doctor"` arrays (without executing third-party code):
 
-- **Notification icon**: `notifications.icon` exists and has a transparent background; Android draws a filled image as a square. Warns when there is none.
-- **Firebase file** (each environment, with Push): `google-services.json` is listed in `nativeFiles` and contains the environment's application id. Warns about a placeholder.
-- **iOS push entitlement** (each environment, with Push): the app will be signed with `aps-environment`.
+- **`nativeFile`**: Verifies required files (e.g. `google-services.json`) are listed in `nativeFiles`, exist on disk, and pass optional JSON/App ID validation per environment.
+- **`configAsset`**: Verifies configured asset paths (e.g. `notifications.icon`), including image transparency checks when requested.
+- **`entitlement` / `infoPlistKey`**: Verifies required merged iOS entitlements or `Info.plist` keys per environment.
 
 ---
 

@@ -1,0 +1,78 @@
+---
+title: Background Runners
+sidebarTitle: "Background Runners"
+icon: Cpu
+description: Declare backgroundRunner and backgroundMethods in plugin.json so plugins can run headless JS or be called while the app is closed.
+---
+
+## Overview
+
+Wefter separates background support into two declarative contracts in `plugin.json` (both require `"manifestVersion": 6`):
+
+1. **`backgroundMethods`**: methods on *any* plugin that can be called from a headless background script when no WebView is open.
+2. **`backgroundRunner`**: runtime entrypoints for a plugin that *executes* the app's `background.entry` script in a headless JS context.
+
+---
+
+## 1. `backgroundMethods` (Calling Plugins from Background Jobs)
+
+List the subset of `methods` that do not require an Activity, ViewController, or WebView:
+
+```json title="plugin.json"
+{
+  "manifestVersion": 6,
+  "methods": ["get", "set", "pick"],
+  "backgroundMethods": ["get", "set"]
+}
+```
+
+### Requirements
+
+- Every name in `backgroundMethods` must also appear in `methods`.
+- On **Android**, the plugin class must use the two-argument constructor `WefterPlugin(context: Context, dispatcher: BridgeDispatcher)` so `GeneratedRegistry` can instantiate it with the application context.
+- On **ejected projects**, `wefter sync` warns if `BackgroundBridge.kt` or `BackgroundBridge.swift` is missing when any plugin declares `backgroundMethods` or references `BackgroundBridge` in its native source.
+
+---
+
+## 2. `backgroundRunner` (Executing `background.entry`)
+
+When an app configures `background.entry` in `wefter.config.json`, `wefter sync` bundles that script into `wefter-background.js` using `esbuild`, wrapping it between the runner plugin's `runtime` and `ready` entrypoints:
+
+```ts
+import "<runtime>";
+import "<app background.entry>";
+import "<ready>";
+```
+
+Any plugin can act as the app's background runner by declaring `backgroundRunner` in `plugin.json`:
+
+```json title="plugin.json"
+{
+  "manifestVersion": 6,
+  "backgroundRunner": {
+    "runtime": "@acme/bg/runtime",
+    "ready": "@acme/bg/ready"
+  }
+}
+```
+
+### Package Configuration
+
+Export both entrypoints in `package.json` and mark them in `sideEffects` so bundlers do not tree-shake their initialization:
+
+```json title="package.json"
+{
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./runtime": { "types": "./dist/runtime.d.ts", "default": "./dist/runtime.js" },
+    "./ready": { "types": "./dist/ready.d.ts", "default": "./dist/ready.js" }
+  },
+  "sideEffects": ["./dist/runtime.js", "./dist/ready.js"]
+}
+```
+
+### Bundler Guarantees & Conflict Rules
+
+- **Zero runners**: If `background.entry` is set in `wefter.config.json` and no installed plugin declares `backgroundRunner`, `wefter sync` fails with an error.
+- **Multiple runners**: Only one plugin in an app can declare `backgroundRunner`. If more than one does, `wefter sync` fails naming both plugins.
+- **Isolated environment**: The bundle hides browser globals (`window`, `document`, `location`, `navigator`, `localStorage`, `sessionStorage`, `indexedDB`, `caches`, `XMLHttpRequest`, `WebSocket`), injects `VITE_*` variables into `import.meta.env`, and forwards uncaught load errors to `globalThis.__wefterHost.post(...)`.
